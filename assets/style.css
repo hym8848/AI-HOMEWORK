@@ -472,6 +472,67 @@ h1, h2, h3, h4 { line-height: 1.3; }
   opacity: 0.55;
 }
 
+/* 裁判判断顺序:带序号的流程列表 */
+.flow-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: flow;
+}
+
+.flow-list li {
+  counter-increment: flow;
+  position: relative;
+  padding-left: 34px;
+  margin-bottom: 12px;
+  font-size: 15px;
+  color: var(--ink-soft);
+  line-height: 1.72;
+}
+
+.flow-list li::before {
+  content: counter(flow);
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+}
+
+/* 相邻规则分界:用不等号标记,提示「这里容易混」 */
+.edge-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edge-list li {
+  position: relative;
+  padding-left: 22px;
+  margin-bottom: 10px;
+  font-size: 15px;
+  color: var(--ink-soft);
+  line-height: 1.72;
+}
+
+.edge-list li::before {
+  content: "≠";
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--warn-ink);
+  opacity: 0.75;
+}
+
 .panel {
   padding: 18px 20px;
   border-radius: var(--radius);

@@ -302,7 +302,9 @@
       "</div>" +
       '<section class="block"><h2>定义</h2><p class="lead-p">' + esc(r.def) + "</p></section>" +
       '<section class="block"><h2>关键判罚条件</h2>' + listOf(r.points, "dot-list") + "</section>" +
+      (r.flow && r.flow.length ? '<section class="block"><h2>裁判怎么判 · 现场判断顺序</h2>' + listOf(r.flow, "flow-list") + "</section>" : "") +
       '<section class="block"><h2>例外与边界</h2>' + listOf(r.exceptions, "dot-list") + "</section>" +
+      (r.edge && r.edge.length ? '<section class="block"><h2>和相邻规则怎么分</h2>' + listOf(r.edge, "edge-list") + "</section>" : "") +
       '<section class="block"><h2>比赛场景</h2><div class="panel panel--scene"><p>' + esc(r.scene) + "</p></div></section>" +
       '<section class="block"><h2>常见误区</h2><div class="panel panel--warn"><p>' + esc(r.mistakes) + "</p></div></section>" +
       '<section class="block"><h2>关联</h2>' + relatedLinks(r) + "</section>" +
