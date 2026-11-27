@@ -321,6 +321,13 @@
     const linked = (t.related || []).map((x) => pool[x]).filter(Boolean);
     const ruleLinks = linked.filter((x) => x.kind === "rule");
     const qs = questionsFor(id);
+    const cf = t.confuse && t.confuse[0] ? pool[t.confuse[0]] : null;
+    const confuseHtml = cf
+      ? '<section class="block"><h2>最容易混淆</h2><div class="confuse-row">' +
+        '<a class="link-chip" href="#/' + (cf.kind === "rule" ? "rules/" : "terms/") + cf.id + '">' +
+        esc(cf.title) + "</a>" +
+        '<p class="confuse-text">' + esc(t.confuse[1]) + "</p></div></section>"
+      : "";
     app.innerHTML =
       '<div class="wrap"><article class="detail">' +
       '<a class="back" href="#/terms">← 术语词典</a>' +
@@ -331,8 +338,10 @@
       "</div>" +
       '<section class="block"><h2>一句话定义</h2><p class="lead-p">' + esc(t.one) + "</p></section>" +
       '<section class="block"><h2>展开解释</h2><p>' + esc(t.detail) + "</p></section>" +
+      (t.watch ? '<section class="block"><h2>实战里怎么看</h2><div class="panel panel--watch"><p>' + esc(t.watch) + "</p></div></section>" : "") +
       '<section class="block"><h2>比赛场景</h2><div class="panel panel--scene"><p>' + esc(t.scene) + "</p></div></section>" +
       '<section class="block"><h2>常见误解</h2><div class="panel panel--warn"><p>' + esc(t.wrong) + "</p></div></section>" +
+      confuseHtml +
       '<section class="block"><h2>关联' + (ruleLinks.length ? " · 含相关规则" : "") + "</h2>" + relatedLinks(t) + "</section>" +
       (qs.length ? '<section class="block"><h2>随堂小测 · ' + qs.length + " 题</h2><div id=\"inline-quiz\"></div></section>" : "") +
       "</article></div>";
@@ -702,6 +711,8 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-27 · 术语卡加深:" + D.terms.length + " 条术语各补「实战里怎么看」(场上的识别信号)与「最容易混淆」(与相邻术语的分界),术语卡正文体量提升约七成。</li>" +
+      "<li>2026-11-27 · 规则卡加深:" + D.rules.length + " 条规则各补「裁判现场判断顺序」与「和相邻规则怎么分」,详情页新增两个区块。</li>" +
       "<li>2026-11-27 · 战术板扩充:阵型模板增至 " + D.formations.length + " 个(新增 4-1-4-1、4-4-2 菱形中场、3-4-3、5-3-2),教学场景增至 " + D.scenarios.length + " 个(新增高位逼抢封线、边路套边、反击选向);越位类场景新增可视化越位线;" +
       "术语补 3-4-3 与 5-3-2 两条并配题。</li>" +
       "<li>2026-11-27 · 术语扩至 " + D.terms.length + " 条:新增训练与体能(热身、周期化、敏捷训练、核心力量、恢复)、球迷文化(德比、死忠看台、TIFO、客场文化)、比赛组织与数据指标补充,同步新增 24 道配套题。</li>" +
