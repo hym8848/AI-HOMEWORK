@@ -1087,6 +1087,133 @@ h1, h2, h3, h4 { line-height: 1.3; }
 
 .player:active { cursor: grabbing; }
 
+/* 选中状态:圆点外圈加一圈虚线环,圆点本身保持队伍配色 */
+.player.is-sel { cursor: grabbing; }
+.player-name { pointer-events: none; }
+
+/* 选中球员后的位置 / 名字编辑面板 */
+.board-edit {
+  margin: 0 0 16px;
+  padding: 13px 16px 15px;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--surface);
+}
+
+.be-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+
+.be-top b { font-size: 14px; color: var(--ink); }
+.be-hint { font-size: 12.5px; }
+.be-hint.is-diff { color: var(--warn-ink); }
+.be-hint.is-match { color: var(--ink-hint); }
+
+.be-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.be-row + .be-row { margin-top: 9px; }
+
+.be-label {
+  flex: none;
+  width: 44px;
+  font-size: 12.5px;
+  color: var(--ink-hint);
+}
+
+.be-row .chips { flex: 1 1 auto; min-width: 0; }
+.be-row .chip { font-size: 12.5px; padding: 6px 10px; }
+
+.be-select,
+.be-input {
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+.be-select { flex: 0 1 210px; }
+.be-input { flex: 1 1 200px; min-width: 0; }
+.be-input::placeholder { color: var(--ink-hint); }
+
+.be-select:focus,
+.be-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* 位置图鉴:每个位置一张迷你球场图 */
+.pos-group { margin-bottom: 26px; }
+
+.pos-group h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pos-count { font-size: 11.5px; font-weight: 400; color: var(--ink-hint); }
+
+.pos-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pos-card {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.pos-fig { display: block; width: 100%; height: auto; }
+.pos-card figcaption { padding: 9px 12px 12px; }
+.pos-card b { font-size: 13.5px; color: var(--ink); }
+
+.pos-code {
+  margin-left: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--accent-ink);
+}
+
+.pos-card p {
+  margin: 5px 0 0;
+  font-size: 12.8px;
+  line-height: 1.65;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 900px) {
+  .pos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pos-card p { font-size: 12px; }
+}
+
+@media (max-width: 560px) {
+  .be-select { flex: 1 1 100%; }
+}
+
+@media (max-width: 380px) {
+  .pos-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 .board-note {
   font-size: 13px;
   color: var(--ink-hint);

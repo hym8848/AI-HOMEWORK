@@ -31,6 +31,10 @@
   const KEY_WRONG = "fb.wrong";
   const KEY_SEEN = "fb.seen";
 
+  /* 列表页最近一次的完整地址(含筛选与搜索),详情页的「返回」用它,
+   * 这样从「阵型与战术」分组点进去再返回,不会掉回「全部」。 */
+  let listReturn = null;
+
   const wrongBook = () => store.get(KEY_WRONG, []);
   const seenBook = () => store.get(KEY_SEEN, {});
 
@@ -236,7 +240,15 @@
     const catList = Array.from(new Set(source.map((x) => x.cat)));
     catList.sort((a, b) => orderIndex(isRule ? CAT_ORDER_RULE : GROUP_ORDER, a) - orderIndex(isRule ? CAT_ORDER_RULE : GROUP_ORDER, b));
     const cats = ["全部"].concat(catList);
-    const state = { cat: "全部", q: "", level: "all" };
+    /* 筛选与搜索同步进地址栏,刷新或从详情页返回都能回到同一个筛选结果 */
+    const q0 = parseHash().query || {};
+    const state = {
+      cat: cats.indexOf(q0.cat) >= 0 ? q0.cat : "全部",
+      q: q0.q || "",
+      level: ["all", "basic", "pro"].indexOf(q0.lv) >= 0 ? q0.lv : "all"
+    };
+
+    const LV = [["all", "全部难度"], ["basic", "入门"], ["pro", "进阶"]];
 
     const title = isRule ? "规则百科" : "术语词典";
     const sub = isRule
@@ -250,14 +262,12 @@
       '<p class="page-sub">' + sub + "</p></div>" +
       '<div class="filters">' +
       '<div class="chips" id="cat-chips">' +
-      cats.map((c) => '<button class="chip' + (c === "全部" ? " is-on" : "") + '" data-cat="' + esc(c) + '">' + esc(c) + "</button>").join("") +
+      cats.map((c) => '<button class="chip' + (c === state.cat ? " is-on" : "") + '" data-cat="' + esc(c) + '">' + esc(c) + "</button>").join("") +
       "</div>" +
-      '<input class="search" id="q-input" type="search" placeholder="搜索' + (isRule ? "规则" : "术语") + '…">' +
+      '<input class="search" id="q-input" type="search" value="' + esc(state.q) + '" placeholder="搜索' + (isRule ? "规则" : "术语") + '…">' +
       "</div>" +
       '<div class="chips" style="margin-bottom:20px" id="lv-chips">' +
-      '<button class="chip is-on" data-lv="all">全部难度</button>' +
-      '<button class="chip" data-lv="basic">入门</button>' +
-      '<button class="chip" data-lv="pro">进阶</button>' +
+      LV.map((x) => '<button class="chip' + (x[0] === state.level ? " is-on" : "") + '" data-lv="' + x[0] + '">' + x[1] + "</button>").join("") +
       "</div>" +
       '<div id="grid"></div></div>';
 
@@ -300,6 +310,20 @@
             "</section>"
         )
         .join("");
+      syncUrl();
+    }
+
+    /* 用 replaceState 而不是改 location.hash:后者会触发 hashchange 重新渲染,
+     * 搜索框会失去焦点。这里只更新地址栏与返回地址。 */
+    function syncUrl() {
+      const parts = [];
+      if (state.cat !== "全部") parts.push("cat=" + encodeURIComponent(state.cat));
+      if (state.level !== "all") parts.push("lv=" + state.level);
+      const q = state.q.trim();
+      if (q) parts.push("q=" + encodeURIComponent(q));
+      const href = "#/" + (isRule ? "rules" : "terms") + (parts.length ? "?" + parts.join("&") : "");
+      if (location.hash !== href) history.replaceState(null, "", href);
+      listReturn = href;
     }
 
     app.querySelectorAll("#cat-chips .chip").forEach((btn) => {
@@ -331,6 +355,12 @@
 
   /* ---------- 详情页 ---------- */
 
+  /* 返回按钮带上列表页的筛选状态;若上次停留的是另一个列表,则回该列表的默认地址 */
+  function backHref(kind) {
+    const base = kind === "rule" ? "#/rules" : "#/terms";
+    return listReturn && listReturn.indexOf(base) === 0 ? listReturn : base;
+  }
+
   function relatedLinks(item) {
     const links = (item.related || [])
       .map((id) => pool[id])
@@ -346,7 +376,7 @@
     const qs = questionsFor(id);
     app.innerHTML =
       '<div class="wrap"><article class="detail">' +
-      '<a class="back" href="#/rules">← 规则百科</a>' +
+      '<a class="back" href="' + esc(backHref("rule")) + '">← 规则百科</a>' +
       '<div class="detail-head">' +
       '<span class="' + badgeClass(r.level) + '">' + levelName(r.level) + "</span>" +
       "<h1>" + esc(r.title) + "</h1>" +
@@ -427,7 +457,7 @@
     const dietHtml = dietHtmlOf(t);
     app.innerHTML =
       '<div class="wrap"><article class="detail">' +
-      '<a class="back" href="#/terms">← 术语词典</a>' +
+      '<a class="back" href="' + esc(backHref("term")) + '">← 术语词典</a>' +
       '<div class="detail-head">' +
       '<span class="' + badgeClass(t.level) + '">' + levelName(t.level) + "</span>" +
       "<h1>" + esc(t.title) + "</h1>" +
@@ -862,6 +892,8 @@
   const PITCH_W = 1050;
   const PITCH_H = 680;
   let board = null;
+  /* 当前选中的球员 {team,i},拖动结束或单击圆点时设置,编辑面板跟着它走 */
+  let sel = null;
 
   function defaultBoard(formationId) {
     const f = D.formations.find((x) => x.id === formationId) || D.formations[0];
@@ -873,25 +905,62 @@
     };
   }
 
-  /* 位置标签 -> 中文名与职责,用于鼠标悬停提示 */
-  const POS_INFO = {
-    GK: ["门将", "最后一道防线。本方禁区内可以合法用手触球,职责是扑救、出击处理身后球、指挥整条防线。"],
-    CB: ["中后卫", "防线中路。盯防对方中锋、争顶第一落点,并在整条线移动时负责指挥。"],
-    LB: ["左后卫", "防线左侧。兼顾边路防守与前插助攻,进攻时要为身前的队友提供宽度。"],
-    RB: ["右后卫", "防线右侧。职责与左后卫对称。"],
-    DM: ["后腰", "站在后卫线之前,负责拦截、保护防线身前,并承担由守转攻的第一脚出球。"],
-    CM: ["中场", "中场中路。负责接应串联与区域覆盖,丢球后就地反抢的第一人。"],
-    LM: ["左前卫", "四中场体系里的左侧中场,需要覆盖整条边路的攻防往返。"],
-    RM: ["右前卫", "四中场体系里的右侧中场,职责与左前卫对称。"],
-    AM: ["前腰", "站在中场与锋线之间,负责串联与创造机会,主要活动在对方肋部。"],
-    LW: ["左边锋", "锋线左侧。以突破、内切或传中制造机会,回防任务相对轻。"],
-    RW: ["右边锋", "锋线右侧。职责与左边锋对称。"],
-    ST: ["中锋", "顶在最前面。负责终结进攻,并用背身拿球为队友争取压上的时间。"],
-    LWB: ["左翼卫", "三中卫体系里的左侧翼卫。一个人负责整条左边路,跑动距离通常全队最高。"],
-    RWB: ["右翼卫", "三中卫体系里的右侧翼卫。职责与左翼卫对称。"],
-    "跑位": ["跑位球员", "教学场景里标记的进攻跑动点,用来对照越位线与防线位置。"],
-    "前锋": ["前锋", "教学场景里标记的进攻球员,通常压在防守方最后一条线上。"]
+  /* 位置库:中文名、职责、活动区域、典型锚点。
+   * zone = [x1, x2, y1, y2],坐标以本方球门(0)为起点、指向对方球门(100);
+   * anchor 是该位置的典型站位,用于「拖到这里该叫什么」的推荐打分。
+   */
+  const POS_LIB = {
+    GK: { name: "门将", zone: [1, 13, 32, 68], anchor: [6, 50], desc: "最后一道防线。本方禁区内可以合法用手触球,职责是扑救、出击处理身后球、指挥整条防线。" },
+    SW: { name: "清道夫", zone: [7, 24, 26, 74], anchor: [11, 50], desc: "站在中卫身后的自由人,补队友身后的空当,断球后直接长传发起进攻。现代足球里已少见。" },
+    LCB: { name: "左中卫", zone: [11, 30, 16, 45], anchor: [19, 32], desc: "三中卫体系左侧。既要顶对方中锋,也要在翼卫压上后补整条边路。" },
+    CB: { name: "中后卫", zone: [10, 30, 30, 70], anchor: [18, 50], desc: "防线中路。盯防对方中锋、争顶第一落点,并在整条线移动时负责指挥。" },
+    RCB: { name: "右中卫", zone: [11, 30, 55, 84], anchor: [19, 68], desc: "三中卫体系右侧,职责与左中卫对称。" },
+    LB: { name: "左后卫", zone: [12, 40, 0, 22], anchor: [23, 15], desc: "防线左侧。兼顾边路防守与前插助攻,进攻时要为身前的队友提供宽度。" },
+    RB: { name: "右后卫", zone: [12, 40, 78, 100], anchor: [23, 85], desc: "防线右侧,职责与左后卫对称。" },
+    LWB: { name: "左翼卫", zone: [12, 58, 0, 17], anchor: [41, 13], desc: "三中卫体系的左侧翼卫。一个人负责整条左边路,跑动距离通常全队最高。" },
+    RWB: { name: "右翼卫", zone: [12, 58, 83, 100], anchor: [41, 87], desc: "三中卫体系的右侧翼卫,职责与左翼卫对称。" },
+    DM: { name: "后腰", zone: [28, 45, 28, 72], anchor: [35, 50], desc: "站在后卫线之前,负责拦截、保护防线身前,并承担由守转攻的第一脚出球。" },
+    CM: { name: "中场", zone: [35, 58, 24, 76], anchor: [43, 50], desc: "中场中路。负责接应串联与区域覆盖,丢球后就地反抢的第一人。" },
+    LM: { name: "左前卫", zone: [32, 62, 0, 24], anchor: [48, 17], desc: "四中场体系里的左侧中场,需要覆盖整条边路的攻防往返。" },
+    RM: { name: "右前卫", zone: [32, 62, 76, 100], anchor: [48, 83], desc: "四中场体系里的右侧中场,职责与左前卫对称。" },
+    AM: { name: "前腰", zone: [52, 70, 26, 74], anchor: [60, 50], desc: "站在中场与锋线之间,负责串联与创造机会,主要活动在对方肋部。" },
+    LW: { name: "左边锋", zone: [54, 86, 0, 28], anchor: [62, 19], desc: "锋线左侧。以突破、内切或传中制造机会,回防任务相对轻。" },
+    RW: { name: "右边锋", zone: [54, 86, 72, 100], anchor: [62, 81], desc: "锋线右侧,职责与左边锋对称。" },
+    SS: { name: "影子前锋", zone: [56, 74, 28, 72], anchor: [66, 50], desc: "在中锋身后活动,抢二点球和补射,靠突然前插而不是背身拿球制造威胁。" },
+    CF: { name: "影锋", zone: [62, 80, 32, 68], anchor: [70, 50], desc: "介于前腰与中锋之间,回撤接球后再做给前插的队友,也能自己转身射门。" },
+    ST: { name: "中锋", zone: [62, 92, 30, 70], anchor: [73, 50], desc: "顶在最前面。负责终结进攻,并用背身拿球为队友争取压上的时间。" }
   };
+
+  /* 分组用于位置图鉴与下拉选择 */
+  const POS_GROUPS = [
+    ["门将", ["GK"]],
+    ["后防", ["SW", "LCB", "CB", "RCB", "LB", "RB", "LWB", "RWB"]],
+    ["中场", ["DM", "CM", "LM", "RM", "AM"]],
+    ["锋线", ["LW", "RW", "SS", "CF", "ST"]]
+  ];
+
+  /* 位置标签 -> [中文名, 职责],悬停提示用 */
+  const POS_INFO = {};
+  Object.keys(POS_LIB).forEach(function (k) {
+    POS_INFO[k] = [POS_LIB[k].name, POS_LIB[k].desc];
+  });
+  POS_INFO["跑位"] = ["跑位球员", "教学场景里标记的进攻跑动点,用来对照越位线与防线位置。"];
+  POS_INFO["前锋"] = ["前锋", "教学场景里标记的进攻球员,通常压在防守方最后一条线上。"];
+
+  /* 把球员拖到某个坐标后,推断这里最像哪些位置(按典型站位的距离排序)。
+   * current 传当前的位置名称:离得也很近时优先保留,避免「本来就是他」被改成邻近位置。 */
+  function suggestPositions(x, y, team, current) {
+    const px = team === "away" ? 100 - x : x;
+    return Object.keys(POS_LIB)
+      .map(function (k) {
+        const a = POS_LIB[k].anchor;
+        const d = Math.sqrt(Math.pow(a[0] - px, 2) + Math.pow(a[1] - y, 2));
+        return { k: k, d: d - (k === current ? 2.5 : 0) };
+      })
+      .sort(function (a, b) { return a.d - b.d; })
+      .slice(0, 4)
+      .map(function (o) { return o.k; });
+  }
 
   /* 站位识别:把非门将球员按横坐标分线,相邻间隔超过阈值就断开
    * 阈值取 10(约合 10 米),刚好能把 4-3-3 的三名中场并成一条、把 4-4-2 菱形拆开
@@ -940,10 +1009,11 @@
   function renderTactics() {
     board = store.get("fb.board", null) || defaultBoard("f-433");
     if (!Array.isArray(board.home)) board = defaultBoard("f-433");
+    sel = null;
 
     app.innerHTML =
       '<div class="wrap"><div class="page-head"><h1>战术板</h1>' +
-      '<p class="page-sub">拖动圆点调整站位,阵型名称会跟着变。悬停球员圆点可以看到位置名称与职责。背景的虚线是场地区域参照。保存的站位只存在你自己的浏览器里,不会上传。</p></div>' +
+      '<p class="page-sub">拖动圆点调整站位,阵型名称会跟着变。松手后会提示这个位置最像什么,点一下就能改球员的位置名称;也可以给球员填一个自定义名字。悬停圆点看职责,背景虚线是区域参照。所有改动只存在你自己的浏览器里。</p></div>' +
       '<h2 class="sec-label">阵型模板</h2>' +
       '<div class="formation-picker" id="f-pick">' +
       D.formations
@@ -965,16 +1035,29 @@
       '<button class="chip" data-act="load">载入</button>' +
       '<button class="chip" data-act="reset">恢复模板</button>' +
       "</div>" +
+      '<div class="board-edit" id="board-edit" hidden>' +
+      '<div class="be-top"><b id="be-title">已选中球员</b><span class="be-hint" id="be-hint"></span></div>' +
+      '<div class="be-row"><span class="be-label">位置</span><div class="chips" id="be-pos"></div></div>' +
+      '<div class="be-row"><span class="be-label">全部</span><select class="be-select" id="be-select" aria-label="选择位置"></select></div>' +
+      '<div class="be-row"><span class="be-label">球员名</span>' +
+      '<input class="be-input" id="be-name" maxlength="8" placeholder="自定义名字,最多 8 个字">' +
+      '<button class="chip" id="be-clear">清除名字</button></div>' +
+      "</div>" +
       '<p class="board-note" id="board-note">提示:按住圆点拖动即可调整位置。切换阵型会用模板覆盖当前站位。</p>' +
       '<div id="scenario-area"></div>' +
       '<h2 class="sec-label">阵型职责</h2>' +
-      '<div class="role-list" id="roles"></div></div>';
+      '<div class="role-list" id="roles"></div>' +
+      '<h2 class="sec-label">位置图鉴 · 19 个位置在哪、做什么</h2>' +
+      '<p class="board-note">每张图是一场球的横向视图,左端是本方球门。方框是这个位置主要覆盖的区域,圆点是它最常见的站位。</p>' +
+      '<div id="pos-guide"></div></div>';
 
     paintBoard();
     paintRoles();
     bindBoard();
     paintScenarios();
     paintPicker();
+    paintPosGuide();
+    updateEditPanel();
   }
 
   function paintPicker() {
@@ -1062,6 +1145,132 @@
     updateShape();
   }
 
+  /* ---------- 选中球员后的位置 / 名字编辑 ---------- */
+
+  function selPlayer() {
+    if (!sel) return null;
+    const arr = sel.team === "home" ? board.home : board.away;
+    return arr && arr[sel.i] ? arr[sel.i] : null;
+  }
+
+  /* recommend 传入时直接用(拖动结束时算过),否则按当前坐标重新推断 */
+  function updateEditPanel(recommend) {
+    const box = document.getElementById("board-edit");
+    if (!box) return;
+    const p = selPlayer();
+    if (!p) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+
+    const lib = POS_LIB[p.pos];
+    const curName = lib ? lib.name : p.pos || "未命名";
+    const nm = (p.name || "").trim();
+    document.getElementById("be-title").textContent =
+      (sel.team === "home" ? "我方" : "对手") + "第 " + (sel.i + 1) + " 名球员 · " +
+      (nm ? nm + " · " : "") + curName;
+
+    const cands = recommend || suggestPositions(p.x, p.y, sel.team, p.pos);
+    const list = cands.slice();
+    if (p.pos && list.indexOf(p.pos) < 0) list.push(p.pos);
+    document.getElementById("be-pos").innerHTML = list
+      .map(function (k) {
+        const n = POS_LIB[k] ? POS_LIB[k].name : POS_INFO[k] ? POS_INFO[k][0] : k;
+        return '<button class="chip' + (k === p.pos ? " is-on" : "") + '" data-pos="' + esc(k) + '">' + esc(n) + "</button>";
+      })
+      .join("");
+
+    const hint = document.getElementById("be-hint");
+    const top = cands[0];
+    if (top && POS_LIB[top] && top !== p.pos) {
+      hint.textContent = "这个位置更像「" + POS_LIB[top].name + "」,点一下即可改名";
+      hint.className = "be-hint is-diff";
+    } else {
+      hint.textContent = "位置名称与站位一致";
+      hint.className = "be-hint is-match";
+    }
+
+    const drop = document.getElementById("be-select");
+    if (!drop.dataset.built) {
+      drop.innerHTML = POS_GROUPS.map(function (g) {
+        return '<optgroup label="' + esc(g[0]) + '">' +
+          g[1].map(function (k) {
+            return '<option value="' + k + '">' + esc(POS_LIB[k].name) + " · " + k + "</option>";
+          }).join("") + "</optgroup>";
+      }).join("");
+      drop.dataset.built = "1";
+    }
+    drop.value = POS_LIB[p.pos] ? p.pos : "";
+
+    const inp = document.getElementById("be-name");
+    if (document.activeElement !== inp) inp.value = p.name || "";
+  }
+
+  function applyPos(k) {
+    const p = selPlayer();
+    if (!p || !k) return;
+    p.pos = k;
+    paintBoard();
+    updateEditPanel();
+  }
+
+  function clearSel() {
+    sel = null;
+    updateEditPanel();
+  }
+
+  /* ---------- 位置图鉴 ---------- */
+
+  function posThumb(k) {
+    const it = POS_LIB[k];
+    const z = it.zone;
+    const a = it.anchor;
+    const W = 180, H = 112;
+    const x1 = (z[0] / 100) * W, x2 = (z[1] / 100) * W;
+    const y1 = (z[2] / 100) * H, y2 = (z[3] / 100) * H;
+    const line = "var(--pitch-line)";
+    return (
+      '<svg class="pos-fig" viewBox="0 0 180 112" role="img" aria-label="' + esc(it.name) + '的活动区域">' +
+      '<rect width="180" height="112" fill="var(--pitch)" />' +
+      '<g stroke="' + line + '" fill="none" stroke-width="1.2">' +
+      '<rect x="2" y="2" width="176" height="108" />' +
+      '<line x1="90" y1="2" x2="90" y2="110" />' +
+      '<circle cx="90" cy="56" r="14" />' +
+      '<rect x="2" y="30" width="26" height="52" />' +
+      '<rect x="152" y="30" width="26" height="52" />' +
+      "</g>" +
+      '<rect x="' + x1.toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + Math.max(5, x2 - x1).toFixed(1) +
+      '" height="' + Math.max(5, y2 - y1).toFixed(1) +
+      '" fill="var(--accent)" fill-opacity="0.16" stroke="var(--accent)" stroke-opacity="0.55" stroke-width="1.2" rx="3" />' +
+      '<circle cx="' + ((a[0] / 100) * W).toFixed(1) + '" cy="' + ((a[1] / 100) * H).toFixed(1) +
+      '" r="4.5" fill="var(--accent)" />' +
+      "</svg>"
+    );
+  }
+
+  function paintPosGuide() {
+    const box = document.getElementById("pos-guide");
+    if (!box) return;
+    box.innerHTML = POS_GROUPS.map(function (g) {
+      return (
+        '<div class="pos-group"><h3>' + esc(g[0]) + '<span class="pos-count">' + g[1].length + " 个</span></h3>" +
+        '<div class="pos-grid">' +
+        g[1]
+          .map(function (k) {
+            const it = POS_LIB[k];
+            return (
+              '<figure class="pos-card">' + posThumb(k) +
+              '<figcaption><b>' + esc(it.name) + '</b><span class="pos-code">' + k + "</span>" +
+              "<p>" + esc(it.desc) + "</p></figcaption></figure>"
+            );
+          })
+          .join("") +
+        "</div></div>"
+      );
+    }).join("");
+  }
+
   /* 悬停提示:显示位置中文名与职责,位置跟随圆点 */
   function showTip(g, p) {
     const tip = document.getElementById("board-tip");
@@ -1100,10 +1309,16 @@
     const cy = (p.y / 100) * PITCH_H;
     const fill = team === "home" ? "var(--home)" : "var(--away)";
     const label = (p.pos || "").slice(0, 3);
+    const isSel = sel && sel.team === team && sel.i === i;
+    const nm = (p.name || "").trim();
     return (
-      '<g class="player" data-team="' + team + '" data-i="' + i + '" transform="translate(' + cx.toFixed(1) + "," + cy.toFixed(1) + ')">' +
+      '<g class="player' + (isSel ? " is-sel" : "") + '" data-team="' + team + '" data-i="' + i + '" transform="translate(' + cx.toFixed(1) + "," + cy.toFixed(1) + ')">' +
+      (isSel ? '<circle r="21" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4" />' : "") +
       '<circle r="15" fill="' + fill + '" fill-opacity="0.92" stroke="rgba(0,0,0,.18)" stroke-width="1" />' +
       '<text y="0.5" text-anchor="middle" dominant-baseline="central" font-size="9.5" font-weight="600" fill="#fff">' + esc(label) + "</text>" +
+      (nm
+        ? '<text class="player-name" y="27" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink)" stroke="var(--surface)" stroke-width="3.2" paint-order="stroke">' + esc(nm.slice(0, 6)) + "</text>"
+        : "") +
       "</g>"
     );
   }
@@ -1124,7 +1339,13 @@
 
     svg.addEventListener("pointerdown", (e) => {
       const g = e.target.closest(".player");
-      if (!g) return;
+      if (!g) {
+        if (sel) {
+          clearSel();
+          paintBoard();
+        }
+        return;
+      }
       hideTip();
       dragging = { team: g.dataset.team, i: Number(g.dataset.i) };
       g.setPointerCapture(e.pointerId);
@@ -1163,11 +1384,49 @@
     });
 
     svg.addEventListener("pointerup", () => {
+      if (!dragging) return;
+      const d = dragging;
       dragging = null;
+      /* 拖动或单击后选中该球员,并把这里最像的位置推荐出来 */
+      sel = { team: d.team, i: d.i };
+      paintBoard();
+      updateEditPanel();
     });
     svg.addEventListener("pointercancel", () => {
       dragging = null;
     });
+
+    /* 编辑面板:位置快捷切换、全部位置下拉、自定义球员名 */
+    const posChips = document.getElementById("be-pos");
+    if (posChips) {
+      posChips.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-pos]");
+        if (b) applyPos(b.dataset.pos);
+      });
+    }
+    const drop = document.getElementById("be-select");
+    if (drop) drop.addEventListener("change", (e) => applyPos(e.target.value));
+
+    const nameInp = document.getElementById("be-name");
+    if (nameInp) {
+      nameInp.addEventListener("input", (e) => {
+        const p = selPlayer();
+        if (!p) return;
+        p.name = e.target.value.slice(0, 8);
+        paintBoard();
+        updateEditPanel();
+      });
+    }
+    const clearBtn = document.getElementById("be-clear");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        const p = selPlayer();
+        if (!p) return;
+        p.name = "";
+        paintBoard();
+        updateEditPanel();
+      });
+    }
 
     app.querySelectorAll("#f-pick [data-f]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1177,9 +1436,11 @@
         const tpl = D.formations.find((x) => x.id === f);
         if (!tpl) return;
         board.home = tpl.slots.map((s) => ({ ...s }));
+        sel = null;
         paintPicker();
         paintBoard();
         paintRoles();
+        updateEditPanel();
       });
     });
 
@@ -1196,6 +1457,7 @@
             btn.classList.add("is-on");
           }
           paintBoard();
+          updateEditPanel();
         }
         if (act === "save") {
           store.set("fb.board", board);
@@ -1205,9 +1467,11 @@
           const saved = store.get("fb.board", null);
           if (saved && Array.isArray(saved.home)) {
             board = saved;
+            sel = null;
             paintPicker();
             paintBoard();
             paintRoles();
+            updateEditPanel();
             flash("已载入上次保存的站位。");
           } else {
             flash("还没有保存过站位。");
@@ -1215,9 +1479,11 @@
         }
         if (act === "reset") {
           board = defaultBoard(board.formation);
+          sel = null;
           paintPicker();
           paintBoard();
           paintRoles();
+          updateEditPanel();
           flash("已恢复该阵型的默认站位。");
         }
       });
@@ -1254,7 +1520,9 @@
           away: s.away.map((p) => ({ ...p })),
           lineX: typeof s.lineX === "number" ? s.lineX : null
         };
+        sel = null;
         paintBoard();
+        updateEditPanel();
         const body = document.getElementById("sc-body");
         body.innerHTML =
           '<div class="panel panel--scene"><p style="font-size:14px"><b style="color:var(--accent-ink)">' + esc(s.title.replace("教学场景:", "")) + "</b><br>" + esc(s.desc) + "</p></div>" +
@@ -1284,6 +1552,9 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-27 · 战术板位置编辑:拖动或单击任一球员后出现编辑面板,自动推荐「这个位置最像什么」——把前腰拖到中锋位置会给出中锋 / 影锋 / 影子前锋 / 前腰 四个候选,点一下即可改名;也可以从 19 个位置的下拉里任选。同时支持给球员自定义名字(最多 8 字),名字直接显示在圆点下方。推荐会做镜像处理,对手球员同样适用。</li>" +
+      "<li>2026-11-27 · 位置图鉴:战术板页新增 19 个位置的图示卡片,按门将 / 后防 / 中场 / 锋线分组,每张画一张迷你球场,标出该位置的活动区域与常见站位。</li>" +
+      "<li>2026-11-27 · 修复:从「阵型与战术」等分组筛选进入详情页后,返回会掉回「全部」。现在筛选与搜索会同步进地址栏,返回按钮与浏览器后退都能回到原来的分类和关键词;刷新页面也不再重置筛选。</li>" +
       "<li>2026-11-27 · 位置训练与饮食:" + D.terms.filter(function (t) { return t.training; }).length + " 个位置角色(门将、中卫、边后卫、边翼卫、边中卫、清道夫、后腰、前腰、边前卫、组织核心、边锋、中锋、伪九号、影子前锋)各补一组「训练方案」(5 项:技术 / 体能 / 对抗 / 阅读 / 恢复,含组次剂量与要点、一周安排)与「饮食建议」(日常、比赛日时间线、该位置最容易踩的坑)。列表卡片标注「训练 + 饮食」。</li>" +
       "<li>2026-11-27 · 结构重整:规则百科与术语词典改为「同类型集中」分组显示——规则按主题分为 " + CAT_ORDER_RULE.length + " 组,术语在 8 个分类下再分 " + GROUP_ORDER.length + " 个小组(阵型模板与战术概念分开)。阵型术语卡与阵型模板列表加入站位缩略图,另有 " + Object.keys(FIGURES).length + " 条术语配示意图。</li>" +
       "<li>2026-11-27 · 战术板增强:阵型选择改为带缩略图的卡片;拖动球员后自动识别并显示当前站位(如 3-3-4),并提示是否偏离模板;悬停球员圆点显示位置中文名与职责;球场背景增加后场/中场/前场与五通道的区域参照线。</li>" +
@@ -1319,7 +1590,7 @@
       moduleCard("02", "术语词典", "技术动作、位置角色、阵型战术、赛制、数据指标、训练体能与球迷文化,看不懂的词在这里查。", "#/terms", D.terms.length + " 个词条") +
       moduleCard("03", "学习路径", "入门、进阶、裁判向、教练战术向、球迷速查五条路线,读完自动打勾。", "#/paths", D.paths.length + " 条路径") +
       moduleCard("04", "测验中心", "题目绑定到具体知识点,答错给解析、自动进错题本,答对移出。", "#/quiz", D.questions.length + " 道题") +
-      moduleCard("05", "战术板", D.formations.length + " 个阵型模板(带缩略图)、" + D.scenarios.length + " 个教学场景。拖动圆点改站位,阵型名称自动识别,悬停球员可看位置职责,背景虚线是区域参照。", "#/tactics", D.formations.length + " 个阵型") +
+      moduleCard("05", "战术板", D.formations.length + " 个阵型模板(带缩略图)、" + D.scenarios.length + " 个教学场景。拖动圆点改站位,阵型名称自动识别;松手后推荐这个位置该叫什么,可一键改名、也能给球员填自定义名字;另有 19 个位置的图示说明。", "#/tactics", D.formations.length + " 个阵型") +
       moduleCard("06", "关于与来源", "内容原则、免责声明、纠错入口和更新日志。", "#/about", "必读") +
       "</section></div>";
   }
@@ -1338,8 +1609,17 @@
 
   function parseHash() {
     const raw = location.hash.replace(/^#/, "") || "/";
-    const seg = raw.split("/").filter(Boolean);
-    return { seg, raw };
+    const sp = raw.split("?");
+    const seg = sp[0].split("/").filter(Boolean);
+    const query = {};
+    (sp[1] || "").split("&").forEach(function (kv) {
+      if (!kv) return;
+      const i = kv.indexOf("=");
+      const k = i < 0 ? kv : kv.slice(0, i);
+      const v = i < 0 ? "" : kv.slice(i + 1);
+      query[decodeURIComponent(k)] = decodeURIComponent(v);
+    });
+    return { seg: seg, query: query, raw: raw };
   }
 
   function render() {
