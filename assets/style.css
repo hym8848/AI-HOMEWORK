@@ -383,36 +383,60 @@ h1, h2, h3, h4 { line-height: 1.3; }
   max-width: 62ch;
 }
 
-/* 分行说明:标签一列、正文一列,窄屏改为上下两行 */
-.intro-list {
-  list-style: none;
-  margin: 20px 0 0;
-  padding: 0;
-  max-width: 78ch;
-  display: grid;
-  gap: 9px;
+/* 说明收成一行小标签,点开才显示正文,把版面留给下面的战术板 */
+.intro-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 0;
 }
 
-.intro-list li {
-  display: grid;
-  grid-template-columns: 82px minmax(0, 1fr);
-  gap: 16px;
-  padding-left: 12px;
-  border-left: 2px solid var(--line);
+.intro-k {
+  font-size: 12.5px;
+  color: var(--ink-hint);
+  margin-right: 2px;
 }
 
-.intro-list b {
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 1.9;
-  color: var(--accent-ink);
-  letter-spacing: 0.01em;
-}
-
-.intro-list span {
-  font-size: 14.5px;
-  line-height: 1.85;
+.intro-chip {
+  appearance: none;
+  border: 1px solid var(--line-strong);
+  background: transparent;
   color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.intro-chip:hover { border-color: var(--accent); color: var(--accent-ink); }
+
+.intro-chip.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.intro-body {
+  margin: 10px 0 0;
+  padding: 11px 14px;
+  max-width: 76ch;
+  border-left: 2px solid var(--accent);
+  background: var(--surface-2);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--ink-soft);
+}
+
+.intro-body-k {
+  display: inline-block;
+  margin-right: 8px;
+  color: var(--accent-ink);
+  font-weight: 600;
 }
 
 /* 阵型写法不从中间断开 */
@@ -1367,13 +1391,11 @@ h1, h2, h3, h4 { line-height: 1.3; }
 @media (max-width: 560px) {
   .be-select { flex: 1 1 100%; }
 
-  /* 窄屏:分行说明改为「标签一行、正文一行」 */
-  .intro-list li {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-  .intro-list b { line-height: 1.6; }
-  .intro-list span { font-size: 14px; }
+  /* 窄屏:标签略小,省掉「说明」二字,尽量收在一行 */
+  .intro-k { display: none; }
+  .intro-bar { gap: 5px; }
+  .intro-chip { font-size: 12px; padding: 5px 8px; }
+  .intro-body { font-size: 13.5px; padding: 10px 12px; }
 }
 
 @media (max-width: 380px) {
