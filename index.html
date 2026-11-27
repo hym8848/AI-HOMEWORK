@@ -3,196 +3,38 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>你的名字 · 个人主页</title>
-<meta name="description" content="一句话介绍这个网站是做什么的。">
-<style>
-  :root {
-    --bg: #fbfbf9;
-    --surface: #ffffff;
-    --ink: #1a1a1a;
-    --ink-soft: #5f5e5a;
-    --ink-hint: #8a8880;
-    --line: #e3e1d9;
-    --accent: #0f6e56;
-    --radius: 10px;
-    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-            "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #161615;
-      --surface: #1f1f1e;
-      --ink: #f0efea;
-      --ink-soft: #b4b2a9;
-      --ink-hint: #888780;
-      --line: #33322f;
-      --accent: #5dcaa5;
-    }
-  }
-
-  * { box-sizing: border-box; }
-
-  html { -webkit-text-size-adjust: 100%; }
-
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--ink);
-    font-family: var(--font);
-    font-size: 16px;
-    line-height: 1.75;
-    -webkit-font-smoothing: antialiased;
-  }
-
-  main {
-    max-width: 720px;
-    margin: 0 auto;
-    padding: 96px 24px 64px;
-  }
-
-  header { margin-bottom: 72px; }
-
-  h1 {
-    margin: 0 0 12px;
-    font-size: 38px;
-    line-height: 1.25;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-  }
-
-  .lead {
-    margin: 0 0 28px;
-    font-size: 17px;
-    color: var(--ink-soft);
-    max-width: 46ch;
-  }
-
-  .links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 20px;
-    font-size: 15px;
-  }
-
-  .links a {
-    color: var(--accent);
-    text-decoration: none;
-    border-bottom: 1px solid transparent;
-    transition: border-color 0.15s ease;
-  }
-
-  .links a:hover { border-bottom-color: var(--accent); }
-
-  section { margin-bottom: 64px; }
-
-  h2 {
-    margin: 0 0 20px;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--ink-hint);
-  }
-
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 16px;
-  }
-
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 20px;
-    transition: border-color 0.15s ease, transform 0.15s ease;
-  }
-
-  .card:hover {
-    border-color: var(--accent);
-    transform: translateY(-2px);
-  }
-
-  .card h3 {
-    margin: 0 0 6px;
-    font-size: 16px;
-    font-weight: 600;
-  }
-
-  .card p {
-    margin: 0;
-    font-size: 14px;
-    line-height: 1.6;
-    color: var(--ink-soft);
-  }
-
-  .about p {
-    margin: 0 0 16px;
-    color: var(--ink-soft);
-    max-width: 60ch;
-  }
-
-  footer {
-    border-top: 1px solid var(--line);
-    padding-top: 24px;
-    font-size: 14px;
-    color: var(--ink-hint);
-  }
-
-  @media (max-width: 560px) {
-    main { padding: 64px 20px 48px; }
-    h1 { font-size: 30px; }
-    header { margin-bottom: 56px; }
-  }
-</style>
+<title>足球规则手册 · 原创足球规则与术语学习站</title>
+<meta name="description" content="把足球规则翻译成比赛里看得懂的动作。原创规则卡片、术语词典、绑定知识点的测验、可拖动的战术板。不含实时数据、球员照片与博彩信息。">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="足球规则手册 · 原创足球规则与术语学习站">
+<meta property="og:description" content="规则、术语、测验与战术板。内容原创改写,非官方版本。">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230f6e56'/%3E%3Ccircle cx='16' cy='16' r='5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-<main>
 
-  <header>
-    <!-- 改这里:你的名字 -->
-    <h1>你的名字</h1>
-    <!-- 改这里:一句话说明你在做什么,越具体越好 -->
-    <p class="lead">我是一名前端开发者,专注于把复杂的信息做成易懂的界面。目前在学习全栈开发。</p>
-    <div class="links">
-      <!-- 改这里:换成你的真实链接 -->
-      <a href="https://github.com/你的用户名" target="_blank" rel="noopener">GitHub</a>
-      <a href="mailto:you@example.com">邮箱</a>
-      <a href="#" target="_blank" rel="noopener">简历</a>
-    </div>
-  </header>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="#/">足球规则手册</a>
+    <nav class="nav">
+      <a href="#/rules">规则百科</a>
+      <a href="#/terms">术语词典</a>
+      <a href="#/paths">学习路径</a>
+      <a href="#/quiz">测验</a>
+      <a href="#/tactics">战术板</a>
+      <a href="#/about">关于</a>
+    </nav>
+  </div>
+</header>
 
-  <section>
-    <h2>项目</h2>
-    <div class="grid">
-      <!-- 改这里:每个 card 是一个项目,复制粘贴可以加更多 -->
-      <article class="card">
-        <h3>项目名称</h3>
-        <p>一句话说明这个项目解决了什么问题,以及你用了什么技术。</p>
-      </article>
-      <article class="card">
-        <h3>项目名称</h3>
-        <p>一句话说明这个项目解决了什么问题,以及你用了什么技术。</p>
-      </article>
-      <article class="card">
-        <h3>项目名称</h3>
-        <p>一句话说明这个项目解决了什么问题,以及你用了什么技术。</p>
-      </article>
-    </div>
-  </section>
+<main id="app"></main>
 
-  <section class="about">
-    <h2>关于</h2>
-    <!-- 改这里:两到三句话说清你是谁、在做什么、想找什么样的机会 -->
-    <p>这段写你的背景。两三句话足够,不需要简历式的罗列——访客更想知道你在意什么,而不是你上过哪些课。</p>
-    <p>如果你正在找工作或接项目,这里可以写明你希望的协作方式。</p>
-  </section>
+<footer class="site-foot">
+  <div class="wrap" id="foot"></div>
+</footer>
 
-  <footer>
-    <p>© 2026 你的名字 · 用 HTML 和 CSS 手写</p>
-  </footer>
-
-</main>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
 </body>
 </html>
