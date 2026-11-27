@@ -561,7 +561,7 @@
           '<rect x="' + n(x) + '" y="' + n(y) + '" width="' + n(w) + '" height="' + n(h) + '" rx="3" fill="' + color +
           '" fill-opacity="' + (z.op || 0.14) + '" stroke="' + color + '" stroke-opacity="0.4" stroke-width="1" />' +
           (z.label
-            ? '<text x="' + n(x + w / 2) + '" y="' + n(y + h / 2) + '" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="600" fill="var(--accent-ink)">' + esc(z.label) + "</text>"
+            ? '<text x="' + n(x + 5) + '" y="' + n(z.y1 < 10 ? y + 11 : y - 3) + '" text-anchor="start" font-size="8" font-weight="600" fill="var(--accent-ink)">' + esc(z.label) + "</text>"
             : "")
         );
       })
@@ -667,14 +667,15 @@
       alt: "边路套边示意",
       dots: [
         { x: 6, y: 50, t: "h", l: "GK" },
-        { x: 42, y: 30, t: "h" }, { x: 42, y: 50, t: "h" }, { x: 42, y: 70, t: "h" },
-        { x: 60, y: 20, t: "a", l: "边锋" }, { x: 46, y: 10, t: "a", l: "边卫" }
+        { x: 42, y: 34, t: "h" }, { x: 42, y: 50, t: "h" }, { x: 42, y: 68, t: "h" },
+        { x: 58, y: 22, t: "a", l: "边锋" }, { x: 44, y: 12, t: "a", l: "边卫" },
+        { x: 50, y: 36, t: "h", l: "守" }
       ],
       arrows: [
-        { x1: 46, y1: 10, x2: 74, y2: 12, color: "var(--away)", dash: true },
-        { x1: 60, y1: 20, x2: 56, y2: 30, color: "var(--away)" }
+        { x1: 44, y1: 12, x2: 76, y2: 14, color: "var(--away)", dash: true },
+        { x1: 57, y1: 24, x2: 51, y2: 33, color: "var(--away)" }
       ],
-      caption: "边后卫必须跑到比持球人更靠前的位置(虚线),两人不在同一条线上才会形成二打一。"
+      caption: "边锋持球内切把人带走,边后卫同时从身后套到外侧(虚线)。两人不在同一条线上,才会形成局部二打一。"
     },
     "t-one-two": {
       alt: "二过一示意",
