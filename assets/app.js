@@ -241,7 +241,9 @@
     const title = isRule ? "规则百科" : "术语词典";
     const sub = isRule
       ? "按「比赛怎么进行、什么算犯规、裁判怎么判」组织,同类规则集中在一起。每张卡是一个独立知识点,附随堂小测。规则表述为原创改写,细节以 IFAB 最新版为准。"
-      : "按「看球、踢球、教球」会遇到的说法分类,同类术语集中在一起。阵型模板与战术概念分开放,方便按需要查找。";
+      : "按「看球、踢球、教球」会遇到的说法分类,同类术语集中在一起。阵型模板与战术概念分开放,方便按需要查找。" +
+        D.terms.filter(function (t) { return t.training; }).length +
+        " 个位置角色另附训练方案与饮食建议。";
 
     app.innerHTML =
       '<div class="wrap"><div class="page-head"><h1>' + title + "</h1>" +
