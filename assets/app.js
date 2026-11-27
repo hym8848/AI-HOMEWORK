@@ -30,6 +30,10 @@
 
   const KEY_WRONG = "fb.wrong";
   const KEY_SEEN = "fb.seen";
+  /* 战术板:当前状态随改随存,切换模块再回来仍是上次的样子 */
+  const KEY_BOARD = "fb.board";
+  /* 手动快照:存一份可回退的版本,与当前状态分开 */
+  const KEY_BOARD_SNAP = "fb.board.snap";
 
   /* 列表页最近一次的完整地址(含筛选与搜索),详情页的「返回」用它,
    * 这样从「阵型与战术」分组点进去再返回,不会掉回「全部」。 */
@@ -907,6 +911,45 @@
     };
   }
 
+  /* 从本地存储读回来的数据必须逐项校验:版本变动、手工改坏、坐标越界都要挡掉,不能直接塞进渲染 */
+  function cleanPlayer(p) {
+    if (!p || typeof p.pos !== "string") return null;
+    const x = Number(p.x);
+    const y = Number(p.y);
+    if (!isFinite(x) || !isFinite(y)) return null;
+    const out = {
+      pos: p.pos.slice(0, 6),
+      x: Math.min(99, Math.max(1, x)),
+      y: Math.min(99, Math.max(1, y))
+    };
+    if (typeof p.name === "string" && p.name.trim()) out.name = p.name.trim().slice(0, 8);
+    return out;
+  }
+
+  function readBoard(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    if (!Array.isArray(raw.home) || raw.home.length !== 11) return null;
+    if (!D.formations.some((f) => f.id === raw.formation)) return null;
+    const home = raw.home.map(cleanPlayer);
+    if (home.some((p) => !p)) return null;
+    let away = null;
+    if (Array.isArray(raw.away) && raw.away.length === 11) {
+      const a = raw.away.map(cleanPlayer);
+      if (a.every(Boolean)) away = a;
+    }
+    return {
+      formation: raw.formation,
+      home: home,
+      away: away,
+      lineX: typeof raw.lineX === "number" && raw.lineX > 0 && raw.lineX < 100 ? raw.lineX : null
+    };
+  }
+
+  /* 每一次会改变站位的操作结束后调用,切换模块再回来就是上一次的样子 */
+  function autoSaveBoard() {
+    store.set(KEY_BOARD, board);
+  }
+
   /* 位置库:中文名、职责、活动区域、典型锚点。
    * zone = [x1, x2, y1, y2],坐标以本方球门(0)为起点、指向对方球门(100);
    * anchor 是该位置的典型站位,用于「拖到这里该叫什么」的推荐打分。
@@ -1009,8 +1052,7 @@
   }
 
   function renderTactics() {
-    board = store.get("fb.board", null) || defaultBoard("f-433");
-    if (!Array.isArray(board.home)) board = defaultBoard("f-433");
+    board = readBoard(store.get(KEY_BOARD, null)) || defaultBoard("f-433");
     sel = null;
 
     app.innerHTML =
@@ -1023,7 +1065,7 @@
       "<li><b>调整与命名</b><span>按住圆点拖动即可改位置。松手后按落点坐标列出最接近的几个位置名称,点选其一即改写圆点内的缩写与对应职责说明;也可以在下拉框中直接选择全部 19 个位置。每个圆点可填 1 至 8 个字的自定义名字,显示在圆点下方,仅用于辨识。</span></li>" +
       "<li><b>提示与参照</b><span>鼠标悬停圆点可显示位置的中文名称与职责。球场背景的虚线把场地分为后场、中场、前场三段,以及从左路到右路的五条纵向通道,仅作位置参照,不是竞赛规则中的区域划分。</span></li>" +
       "<li><b>教学场景</b><span>载入场景后使用固定的双方站位演示判罚情形,其中的红色虚线为越位线示意,用于比对进攻球员与防守方倒数第二名球员的位置关系。</span></li>" +
-      "<li><b>数据与局限</b><span>保存的站位与球员名字写入本机浏览器的存储,不上传、不跨设备同步,清除浏览器数据后即不再保留。示意图不按真实球场比例绘制,球员之间的间距只表示相对关系。</span></li>" +
+      "<li><b>数据与局限</b><span>站位的每一次改动(阵型、位置、球员名)都会自动保留在本机浏览器,切换模块、刷新页面或重新打开后再回来仍是原来的样子;也可以用「存快照 / 读快照」另存一份随时读回。这些内容不上传、不跨设备同步,清除浏览器数据后即不再保留。示意图不按真实球场比例绘制,球员之间的间距只表示相对关系。</span></li>" +
       "</ul></div>" +
       '<h2 class="sec-label">阵型模板</h2>' +
       '<div class="formation-picker" id="f-pick">' +
@@ -1042,8 +1084,8 @@
       '<div class="board-tip" id="board-tip"></div></div>' +
       '<div class="board-toolbar" id="board-actions">' +
       '<button class="chip" data-act="away">显示对手</button>' +
-      '<button class="chip" data-act="save">保存</button>' +
-      '<button class="chip" data-act="load">载入</button>' +
+      '<button class="chip" data-act="save">存快照</button>' +
+      '<button class="chip" data-act="load">读快照</button>' +
       '<button class="chip" data-act="reset">恢复模板</button>' +
       "</div>" +
       '<div class="board-edit" id="board-edit" hidden>' +
@@ -1061,6 +1103,10 @@
       '<h2 class="sec-label">位置图鉴 · 19 个位置在哪、做什么</h2>' +
       '<p class="board-note">每张图是一场球的横向视图,左端是本方球门。方框是这个位置主要覆盖的区域,圆点是它最常见的站位。</p>' +
       '<div id="pos-guide"></div></div>';
+
+    /* 按钮状态跟着棋盘走:上次开着对手,回来也要是开着的 */
+    const awayBtn = app.querySelector('#board-actions [data-act="away"]');
+    if (awayBtn && board.away) awayBtn.classList.add("is-on");
 
     paintBoard();
     paintRoles();
@@ -1244,6 +1290,7 @@
     }
     paintBoard();
     updateEditPanel(null, note);
+    autoSaveBoard();
   }
 
   function clearSel() {
@@ -1425,9 +1472,11 @@
       sel = { team: d.team, i: d.i };
       paintBoard();
       updateEditPanel();
+      autoSaveBoard();
     });
     svg.addEventListener("pointercancel", () => {
       dragging = null;
+      autoSaveBoard();
     });
 
     /* 编辑面板:位置快捷切换、全部位置下拉、自定义球员名 */
@@ -1449,6 +1498,7 @@
         p.name = e.target.value.slice(0, 8);
         paintBoard();
         updateEditPanel();
+        autoSaveBoard();
       });
     }
     const clearBtn = document.getElementById("be-clear");
@@ -1459,6 +1509,7 @@
         p.name = "";
         paintBoard();
         updateEditPanel();
+        autoSaveBoard();
       });
     }
 
@@ -1475,6 +1526,7 @@
         paintBoard();
         paintRoles();
         updateEditPanel();
+        autoSaveBoard();
       });
     });
 
@@ -1492,23 +1544,25 @@
           }
           paintBoard();
           updateEditPanel();
+          autoSaveBoard();
         }
         if (act === "save") {
-          store.set("fb.board", board);
-          flash("已保存到本机浏览器。");
+          store.set(KEY_BOARD_SNAP, board);
+          flash("已存为快照。之后继续调整不影响这份快照,随时可以读回来。");
         }
         if (act === "load") {
-          const saved = store.get("fb.board", null);
-          if (saved && Array.isArray(saved.home)) {
-            board = saved;
+          const snap = readBoard(store.get(KEY_BOARD_SNAP, null));
+          if (snap) {
+            board = snap;
             sel = null;
             paintPicker();
             paintBoard();
             paintRoles();
             updateEditPanel();
-            flash("已载入上次保存的站位。");
+            autoSaveBoard();
+            flash("已读取快照,恢复为存快照时的站位。");
           } else {
-            flash("还没有保存过站位。");
+            flash("还没有存过快照。");
           }
         }
         if (act === "reset") {
@@ -1518,6 +1572,7 @@
           paintBoard();
           paintRoles();
           updateEditPanel();
+          autoSaveBoard();
           flash("已恢复该阵型的默认站位。");
         }
       });
@@ -1557,6 +1612,7 @@
         sel = null;
         paintBoard();
         updateEditPanel();
+        autoSaveBoard();
         const body = document.getElementById("sc-body");
         body.innerHTML =
           '<div class="panel panel--scene"><p style="font-size:14px"><b style="color:var(--accent-ink)">' + esc(s.title.replace("教学场景:", "")) + "</b><br>" + esc(s.desc) + "</p></div>" +
@@ -1586,6 +1642,7 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-27 · 战术板自动保留:阵型、站位与球员名字的每次改动都会即时存进本机浏览器,切到其它模块、刷新页面或下次打开都还是离开时的样子,包括对手显示状态与教学场景的站位。原「保存 / 载入」改为「存快照 / 读快照」,用来另存一份可随时回退的版本。</li>" +
       "<li>2026-11-27 · 战术板改名逻辑修正:改变球员位置时,该球员原先填写的自定义名字会自动清除并给出提示,不会带着旧名字出现在新位置上;切换到另一名球员时,名字输入框立即显示这名球员自己的名字,不再残留上一个人的内容。</li>" +
       "<li>2026-11-27 · 战术板位置编辑:拖动或单击任一球员后出现编辑面板,自动推荐「这个位置最像什么」——把前腰拖到中锋位置会给出中锋 / 影锋 / 影子前锋 / 前腰 四个候选,点一下即可改名;也可以从 19 个位置的下拉里任选。同时支持给球员自定义名字(最多 8 字),名字直接显示在圆点下方。推荐会做镜像处理,对手球员同样适用。</li>" +
       "<li>2026-11-27 · 位置图鉴:战术板页新增 19 个位置的图示卡片,按门将 / 后防 / 中场 / 锋线分组,每张画一张迷你球场,标出该位置的活动区域与常见站位。</li>" +
