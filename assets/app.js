@@ -256,8 +256,8 @@
 
     const title = isRule ? "规则百科" : "术语词典";
     const sub = isRule
-      ? "按「比赛怎么进行、什么算犯规、裁判怎么判」组织,同类规则集中在一起。每张卡是一个独立知识点,附随堂小测。规则表述为原创改写,细节以 IFAB 最新版为准。"
-      : "按「看球、踢球、教球」会遇到的说法分类,同类术语集中在一起。阵型模板与战术概念分开放,方便按需要查找。" +
+      ? "共 " + D.rules.length + " 条,按比赛基础、越位、手球、犯规与纪律、定位球、裁判与 VAR 六组编排,同类集中。每条为一个独立知识点,附随堂小测;表述为原创改写,细节以 IFAB 最新版为准。"
+      : "共 " + D.terms.length + " 条,按看球、踢球、教球时会碰到的说法分组,阵型模板与战术概念分开列。" +
         D.terms.filter(function (t) { return t.training; }).length +
         " 个位置角色另附训练方案与饮食建议。";
 
@@ -495,7 +495,7 @@
     const seen = seenBook();
     app.innerHTML =
       '<div class="wrap"><div class="page-head"><h1>学习路径</h1>' +
-      '<p class="page-sub">把散落的知识点串成有序的课。读完一张卡片就自动打勾,进度保存在本机浏览器里,不需要注册。</p></div>' +
+      '<p class="page-sub">五条路线,分别面向入门、进阶、裁判、教练与临场速查。读完一张卡片自动打勾,进度保存在本机浏览器。</p></div>' +
       D.paths
         .map((p) => {
           const done = p.steps.filter((s) => seen[s.id]).length;
@@ -531,7 +531,7 @@
     const wrong = wrongBook();
     app.innerHTML =
       '<div class="wrap"><div class="page-head"><h1>测验中心</h1>' +
-      '<p class="page-sub">题目全部绑定到具体知识点,答错会告诉你为什么,并给出对应的卡片链接。答错的题会自动进入错题本,答对一次就移出。</p></div>' +
+      '<p class="page-sub">题目对应到具体知识点。答错给解析并进错题本,答对一次移出。</p></div>' +
       '<div class="quiz-setup" id="scope">' +
       '<button class="chip is-on" data-scope="random">随机 10 题</button>' +
       '<button class="chip" data-scope="all">全部 ' + D.questions.length + " 题</button>" +
@@ -1626,7 +1626,7 @@
   function renderAbout() {
     app.innerHTML =
       '<div class="wrap"><div class="page-head"><h1>关于本站</h1>' +
-      '<p class="page-sub">一个用来自学足球规则与战术的静态站,所有内容原创整理,免费阅读。</p></div>' +
+      '<p class="page-sub">自学足球规则与战术用的静态站。内容原创整理,免费阅读。</p></div>' +
       '<div class="prose">' +
       "<h2>内容原则</h2><ul>" +
       "<li>规则条文用水自己的语言重新表述,不整段复制官方原文。</li>" +
@@ -1642,6 +1642,7 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-27 · 首页改版:右上角新增「每日一题」,按当天日期取一道单选题,选项顺序当天固定;答完记在本机,错题自动进错题本,并给出解析与知识点回顾入口。首页标题与简介重写,各模块简介同步改为更短的说明式写法。</li>" +
       "<li>2026-11-27 · 战术板自动保留:阵型、站位与球员名字的每次改动都会即时存进本机浏览器,切到其它模块、刷新页面或下次打开都还是离开时的样子,包括对手显示状态与教学场景的站位。原「保存 / 载入」改为「存快照 / 读快照」,用来另存一份可随时回退的版本。</li>" +
       "<li>2026-11-27 · 战术板改名逻辑修正:改变球员位置时,该球员原先填写的自定义名字会自动清除并给出提示,不会带着旧名字出现在新位置上;切换到另一名球员时,名字输入框立即显示这名球员自己的名字,不再残留上一个人的内容。</li>" +
       "<li>2026-11-27 · 战术板位置编辑:拖动或单击任一球员后出现编辑面板,自动推荐「这个位置最像什么」——把前腰拖到中锋位置会给出中锋 / 影锋 / 影子前锋 / 前腰 四个候选,点一下即可改名;也可以从 19 个位置的下拉里任选。同时支持给球员自定义名字(最多 8 字),名字直接显示在圆点下方。推荐会做镜像处理,对手球员同样适用。</li>" +
@@ -1660,31 +1661,132 @@
       "</ul></div></div>";
   }
 
+  /* ---------- 首页 · 每日一题 ---------- */
+
+  const KEY_DAILY = "fb.daily";
+
+  /* 同一天进来必须是同一道题、同一个选项顺序,所以乱序不用 Math.random,改用当天日期当种子 */
+  function dailySeed() {
+    const d = new Date();
+    const key = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+    let h = 2166136261;
+    for (let i = 0; i < key.length; i++) {
+      h ^= key.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return {
+      key: key,
+      seed: Math.abs(h),
+      month: d.getMonth() + 1,
+      day: d.getDate(),
+      week: "日一二三四五六".charAt(d.getDay())
+    };
+  }
+
+  function dailyOrder(q, seed) {
+    const n = q.options.length;
+    const arr = [];
+    for (let i = 0; i < n; i++) arr.push(i);
+    if (q.type === "tf") return arr;
+    let s = seed || 1;
+    for (let i = n - 1; i > 0; i--) {
+      s = (s * 1103515245 + 12345) % 2147483648;
+      const j = s % (i + 1);
+      const t = arr[i];
+      arr[i] = arr[j];
+      arr[j] = t;
+    }
+    return arr;
+  }
+
+  function paintDaily() {
+    const box = document.getElementById("daily");
+    if (!box) return;
+    const st = dailySeed();
+    /* 优先出单选题,判断题只有两个选项,放在这张卡上信息量偏低 */
+    const dailyPool = D.questions.filter(function (x) { return x.type === "single"; });
+    const list = dailyPool.length ? dailyPool : D.questions;
+    const q = list[st.seed % list.length];
+    const order = dailyOrder(q, st.seed);
+    const kp = pool[q.kp];
+    const letters = "ABCDEFGH";
+    const saved = store.get(KEY_DAILY, null);
+    const pick = saved && saved.date === st.key && saved.qid === q.id && typeof saved.pick === "number" ? saved.pick : null;
+
+    const opts = order
+      .map(function (orig, pos) {
+        let cls = "dopt";
+        if (pick !== null) {
+          if (orig === q.answer) cls += " is-ok";
+          else if (orig === pick) cls += " is-no";
+        }
+        return (
+          '<button class="' + cls + '" data-orig="' + orig + '"' + (pick !== null ? " disabled" : "") + ">" +
+          '<span class="dopt-key">' + (q.type === "tf" ? (pos === 0 ? "○" : "×") : letters.charAt(pos)) + "</span>" +
+          "<span>" + esc(q.options[orig]) + "</span></button>"
+        );
+      })
+      .join("");
+
+    const fb =
+      pick === null
+        ? ""
+        : '<div class="daily-fb' + (pick === q.answer ? "" : " is-no") + '"><b>' + (pick === q.answer ? "正确" : "不对") + "</b>" + esc(q.why) +
+          (kp ? '<br><a class="daily-link" href="#/' + (kp.kind === "rule" ? "rules/" : "terms/") + kp.id + '">回顾:' + esc(kp.title) + "</a>" : "") +
+          "</div>";
+
+    box.innerHTML =
+      '<div class="daily-head"><span class="daily-tag">每日一题</span>' +
+      '<span class="daily-date">' + st.month + " 月 " + st.day + " 日 · 周" + st.week + "</span></div>" +
+      '<p class="daily-stem">' + esc(q.stem) + "</p>" +
+      '<div class="daily-opts">' + opts + "</div>" + fb +
+      '<div class="daily-foot"><span>' + (pick === null ? "每天零点换一题" : "明天再来一道") + '</span><a href="#/quiz">更多题目 →</a></div>';
+
+    if (pick === null) {
+      Array.from(box.querySelectorAll(".dopt")).forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const chosen = Number(btn.dataset.orig);
+          store.set(KEY_DAILY, { date: st.key, qid: q.id, pick: chosen });
+          if (chosen === q.answer) clearWrong(q.id);
+          else markWrong(q.id);
+          paintDaily();
+        });
+      });
+    }
+  }
+
   /* ---------- 首页 ---------- */
 
   function renderHome() {
     const seen = seenBook();
     const doneCount = Object.keys(seen).length;
+    const trainedN = D.terms.filter(function (t) { return t.training; }).length;
     app.innerHTML =
       '<div class="wrap">' +
       '<section class="hero">' +
+      '<div class="hero-copy">' +
       '<p class="eyebrow">原创足球规则与术语学习站</p>' +
-      "<h1>把规则条文,翻译成比赛里看得懂的动作。</h1>" +
-      '<p class="hero-sub">不背条文。每一条规则都从真实比赛场景讲起,配一张卡片、两三道题和一个能自己拖动的战术板。看到争议判罚时,你能说出依据是什么。</p>' +
-      '<div class="stats">' +
+      "<h1>条文很短,球场很长。</h1>" +
+      '<p class="hero-sub">每一条都从比赛里的具体情形讲起:当时发生了什么,裁判依据哪一条。可以顺着读,也可以只查一条;看完有题,站位与阵型能在战术板上拖开看。</p>' +
+      "</div>" +
+      '<aside class="daily" id="daily" aria-label="每日一题"></aside>' +
+      "</section>" +
+      '<section class="stats">' +
       '<div class="stat"><b>' + D.rules.length + "</b><span>条规则卡片</span></div>" +
       '<div class="stat"><b>' + D.terms.length + "</b><span>个术语</span></div>" +
       '<div class="stat"><b>' + D.questions.length + "</b><span>道练习题</span></div>" +
       '<div class="stat"><b>' + doneCount + "</b><span>你已读过的卡片</span></div>" +
-      "</div></section>" +
+      "</section>" +
       '<section class="modules">' +
-      moduleCard("01", "规则百科", "越位、手球、犯规与红黄牌、VAR,按「怎么判」组织,每条附判罚条件和常见误区。", "#/rules", D.rules.length + " 张卡片") +
-      moduleCard("02", "术语词典", "技术动作、位置角色、阵型战术、赛制、数据指标、训练体能与球迷文化,看不懂的词在这里查。", "#/terms", D.terms.length + " 个词条") +
-      moduleCard("03", "学习路径", "入门、进阶、裁判向、教练战术向、球迷速查五条路线,读完自动打勾。", "#/paths", D.paths.length + " 条路径") +
-      moduleCard("04", "测验中心", "题目绑定到具体知识点,答错给解析、自动进错题本,答对移出。", "#/quiz", D.questions.length + " 道题") +
-      moduleCard("05", "战术板", D.formations.length + " 个阵型模板(带缩略图)、" + D.scenarios.length + " 个教学场景。拖动圆点改站位,阵型名称按站位实时推断;松手后推荐这个位置该叫什么,可一键改名、也能给球员填自定义名字;另有 19 个位置的图示说明。", "#/tactics", D.formations.length + " 个阵型") +
-      moduleCard("06", "关于与来源", "内容原则、免责声明、纠错入口和更新日志。", "#/about", "必读") +
+      moduleCard("01", "规则百科", "越位、手球、犯规与红黄牌、VAR。每条给出判罚条件、例外与常见误判,末尾附随堂题。", "#/rules", D.rules.length + " 张卡片") +
+      moduleCard("02", "术语词典", "技术动作、位置角色、阵型战术、裁判判罚、比赛组织、数据与体能、球迷文化。" + trainedN + " 个位置角色另附训练方案与饮食建议。", "#/terms", D.terms.length + " 个词条") +
+      moduleCard("03", "学习路径", "入门、进阶、裁判、教练、速查五条路线。读完一张卡片自动打勾,进度存在本机浏览器。", "#/paths", D.paths.length + " 条路径") +
+      moduleCard("04", "测验中心", "题目对应到具体知识点。答错给解析并进错题本,答对一次移出。", "#/quiz", D.questions.length + " 道题") +
+      moduleCard("05", "战术板", D.formations.length + " 个阵型模板、" + D.scenarios.length + " 个教学场景、19 个位置图示。拖动圆点改站位,阵型名称随站位更新;位置名与球员名都可以改。", "#/tactics", D.formations.length + " 个阵型") +
+      moduleCard("06", "关于与来源", "内容原则、免责声明、纠错入口与更新日志。", "#/about", "必读") +
       "</section></div>";
+
+    paintDaily();
   }
 
   function moduleCard(idx, title, desc, href, meta) {

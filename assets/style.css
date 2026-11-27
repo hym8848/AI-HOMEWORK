@@ -147,7 +147,15 @@ h1, h2, h3, h4 { line-height: 1.3; }
 
 /* ---------- home ---------- */
 
-.hero { padding: 72px 0 56px; }
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 336px;
+  align-items: start;
+  gap: 48px;
+  padding: 72px 0 48px;
+}
+
+.hero-copy { min-width: 0; }
 
 .eyebrow {
   margin: 0 0 16px;
@@ -190,6 +198,120 @@ h1, h2, h3, h4 { line-height: 1.3; }
 }
 
 .stat span { font-size: 13px; color: var(--ink-hint); }
+
+/* ---------- 每日一题 ---------- */
+
+.daily {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px 16px;
+}
+
+.daily-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.daily-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.daily-date { font-size: 12px; color: var(--ink-hint); }
+
+.daily-stem {
+  margin: 0 0 14px;
+  font-size: 14.5px;
+  line-height: 1.72;
+  color: var(--ink);
+}
+
+.daily-opts { display: grid; gap: 8px; }
+
+.dopt {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.62;
+  text-align: left;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dopt:hover:not(:disabled) { border-color: var(--line-strong); background: var(--surface-2); }
+.dopt:disabled { cursor: default; }
+
+.dopt-key {
+  min-width: 14px;
+  padding-top: 1px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-hint);
+}
+
+.dopt.is-ok { border-color: var(--ok-line); background: var(--ok-bg); }
+.dopt.is-ok .dopt-key { color: var(--ok-ink); }
+.dopt.is-no { border-color: var(--no-line); background: var(--no-bg); }
+.dopt.is-no .dopt-key { color: var(--no-ink); }
+
+.daily-fb {
+  margin: 12px 0 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--accent);
+  font-size: 13px;
+  line-height: 1.72;
+  color: var(--ink-soft);
+}
+
+.daily-fb b { color: var(--accent-ink); margin-right: 6px; }
+.daily-fb.is-no { border-left-color: var(--no-line); }
+.daily-fb.is-no b { color: var(--no-ink); }
+
+.daily-link {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--accent-ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.daily-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  font-size: 12.5px;
+  color: var(--ink-hint);
+}
+
+.daily-foot a { color: var(--accent-ink); text-decoration: none; }
+
+/* 窄屏:每日一题挪到标题下方 */
+@media (max-width: 980px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .hero-sub { margin-bottom: 0; }
+  .daily { max-width: none; }
+}
 
 .modules {
   display: grid;
