@@ -894,6 +894,8 @@
   let board = null;
   /* 当前选中的球员 {team,i},拖动结束或单击圆点时设置,编辑面板跟着它走 */
   let sel = null;
+  /* 上一次渲染编辑面板时选中的是谁。换人时必须强制刷新输入框,否则会残留上一个人的名字 */
+  let selKey = "";
 
   function defaultBoard(formationId) {
     const f = D.formations.find((x) => x.id === formationId) || D.formations[0];
@@ -1162,16 +1164,23 @@
     return arr && arr[sel.i] ? arr[sel.i] : null;
   }
 
-  /* recommend 传入时直接用(拖动结束时算过),否则按当前坐标重新推断 */
-  function updateEditPanel(recommend) {
+  /* recommend 传入时直接用(拖动结束时算过),否则按当前坐标重新推断
+     note 传入时用它顶掉默认的位置提示(用于「原名字已清除」这类一次性说明) */
+  function updateEditPanel(recommend, note) {
     const box = document.getElementById("board-edit");
     if (!box) return;
     const p = selPlayer();
     if (!p) {
       box.hidden = true;
+      selKey = "";
       return;
     }
     box.hidden = false;
+
+    /* 换了一个球员就必须重设输入框,不能因为光标还留在输入框里就跳过 */
+    const key = sel.team + ":" + sel.i;
+    const switched = key !== selKey;
+    selKey = key;
 
     const lib = POS_LIB[p.pos];
     const curName = lib ? lib.name : p.pos || "未命名";
@@ -1192,7 +1201,10 @@
 
     const hint = document.getElementById("be-hint");
     const top = cands[0];
-    if (top && POS_LIB[top] && top !== p.pos) {
+    if (note) {
+      hint.textContent = note;
+      hint.className = "be-hint is-note";
+    } else if (top && POS_LIB[top] && top !== p.pos) {
       hint.textContent = "这个位置更像「" + POS_LIB[top].name + "」,点一下即可改名";
       hint.className = "be-hint is-diff";
     } else {
@@ -1213,15 +1225,25 @@
     drop.value = POS_LIB[p.pos] ? p.pos : "";
 
     const inp = document.getElementById("be-name");
-    if (document.activeElement !== inp) inp.value = p.name || "";
+    if (switched || document.activeElement !== inp) inp.value = p.name || "";
   }
 
+  /* 改位置:名字是跟着「位置槽位」走的,换了位置就清掉旧名字,避免中锋还挂着左前卫的名字 */
   function applyPos(k) {
     const p = selPlayer();
     if (!p || !k) return;
+    const changed = p.pos !== k;
+    const oldName = (p.name || "").trim();
     p.pos = k;
+    let note = "";
+    if (changed && oldName) {
+      p.name = "";
+      const inp = document.getElementById("be-name");
+      if (inp) inp.value = "";
+      note = "位置已改为「" + (POS_LIB[k] ? POS_LIB[k].name : k) + "」,原名字「" + oldName + "」已清除";
+    }
     paintBoard();
-    updateEditPanel();
+    updateEditPanel(null, note);
   }
 
   function clearSel() {
@@ -1347,6 +1369,9 @@
     let dragging = null;
 
     svg.addEventListener("pointerdown", (e) => {
+      /* 拖拽会 preventDefault,输入框可能一直保持焦点,必须主动失焦,否则换人后输入框内容不跟着换 */
+      const ae = document.activeElement;
+      if (ae && ae.id === "be-name") ae.blur();
       const g = e.target.closest(".player");
       if (!g) {
         if (sel) {
@@ -1561,6 +1586,7 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-27 · 战术板改名逻辑修正:改变球员位置时,该球员原先填写的自定义名字会自动清除并给出提示,不会带着旧名字出现在新位置上;切换到另一名球员时,名字输入框立即显示这名球员自己的名字,不再残留上一个人的内容。</li>" +
       "<li>2026-11-27 · 战术板位置编辑:拖动或单击任一球员后出现编辑面板,自动推荐「这个位置最像什么」——把前腰拖到中锋位置会给出中锋 / 影锋 / 影子前锋 / 前腰 四个候选,点一下即可改名;也可以从 19 个位置的下拉里任选。同时支持给球员自定义名字(最多 8 字),名字直接显示在圆点下方。推荐会做镜像处理,对手球员同样适用。</li>" +
       "<li>2026-11-27 · 位置图鉴:战术板页新增 19 个位置的图示卡片,按门将 / 后防 / 中场 / 锋线分组,每张画一张迷你球场,标出该位置的活动区域与常见站位。</li>" +
       "<li>2026-11-27 · 修复:从「阵型与战术」等分组筛选进入详情页后,返回会掉回「全部」。现在筛选与搜索会同步进地址栏,返回按钮与浏览器后退都能回到原来的分类和关键词;刷新页面也不再重置筛选。</li>" +

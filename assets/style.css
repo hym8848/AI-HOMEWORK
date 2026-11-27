@@ -1148,6 +1148,7 @@ h1, h2, h3, h4 { line-height: 1.3; }
 .be-hint { font-size: 12.5px; }
 .be-hint.is-diff { color: var(--warn-ink); }
 .be-hint.is-match { color: var(--ink-hint); }
+.be-hint.is-note { color: var(--accent-ink); }
 
 .be-row {
   display: flex;
