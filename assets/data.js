@@ -2857,3 +2857,43 @@ Object.entries({
   const t = window.SITE_DATA.terms.find(function (x) { return x.id === pair[0]; });
   if (t) Object.assign(t, { watch: pair[1].watch, confuse: pair[1].confuse });
 });
+
+/* 术语二级分组:id -> group。列表页按 group 集中显示,顺序见 app.js 的 GROUP_ORDER */
+Object.entries({
+  "t-pass": "传控基础", "t-control": "传控基础", "t-cross": "传控基础",
+  "t-throughball": "传控基础", "t-one-two": "传控基础",
+  "t-shoot": "射门与终结", "t-volley": "射门与终结", "t-bicycle": "射门与终结", "t-header": "射门与终结",
+  "t-dribble": "对抗与护球", "t-tackle": "对抗与护球", "t-shield": "对抗与护球",
+
+  "t-goalkeeper": "门将与后防", "t-cb": "门将与后防", "t-fb": "门将与后防", "t-sidecb": "门将与后防",
+  "t-wingback": "门将与后防", "t-sweeper": "门将与后防",
+  "t-dm": "中场", "t-am": "中场", "t-wingmid": "中场", "t-playmaker": "中场",
+  "t-st": "锋线", "t-winger": "锋线", "t-false9": "锋线", "t-shadow": "锋线",
+
+  "t-442": "阵型模板", "t-433": "阵型模板", "t-4231": "阵型模板", "t-352": "阵型模板",
+  "t-4141": "阵型模板", "t-442diamond": "阵型模板", "t-343": "阵型模板", "t-532": "阵型模板",
+  "t-possession": "进攻战术", "t-counter": "进攻战术", "t-overlap": "进攻战术",
+  "t-halfspace": "进攻战术", "t-switch": "进攻战术", "t-direct": "进攻战术", "t-secondball": "进攻战术",
+  "t-highpress": "防守战术", "t-lowblock": "防守战术", "t-offsidetrap": "防守战术",
+  "t-zone": "防守战术", "t-mantoman": "防守战术",
+
+  "t-offside": "判罚判定", "t-handball": "判罚判定", "t-foul": "判罚判定",
+  "t-freekick": "判罚形式", "t-penalty": "判罚形式", "t-card": "判罚形式", "t-advantage": "判罚形式",
+  "t-var": "裁判与辅助", "t-refsignal": "裁判与辅助", "t-assistant": "裁判与辅助", "t-fourthofficial": "裁判与辅助",
+
+  "t-group": "赛制与晋级", "t-knockout": "赛制与晋级", "t-homeaway": "赛制与晋级", "t-aggregate": "赛制与晋级",
+  "t-et": "决胜程序", "t-shootout": "决胜程序", "t-injurytime": "决胜程序",
+  "t-goaldiff": "排名规则", "t-awaygoals": "排名规则",
+
+  "t-xg": "进攻数据", "t-conversion": "进攻数据", "t-xa": "进攻数据",
+  "t-possessionpct": "控球与传球", "t-passacc": "控球与传球",
+  "t-duel": "防守与跑动", "t-interception": "防守与跑动", "t-distance": "防守与跑动",
+
+  "t-warmup": "训练方法", "t-agility": "训练方法", "t-core": "训练方法",
+  "t-periodization": "负荷与恢复", "t-recovery": "负荷与恢复",
+
+  "t-derby": "看台与氛围", "t-ultras": "看台与氛围", "t-tifo": "看台与氛围", "t-away": "看台与氛围"
+}).forEach(function (pair) {
+  const t = window.SITE_DATA.terms.find(function (x) { return x.id === pair[0]; });
+  if (t) t.group = pair[1];
+});

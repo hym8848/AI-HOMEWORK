@@ -91,8 +91,11 @@
     const summary = isRule ? item.def : item.one;
     const qn = questionsFor(item.id).length;
     const qs = qn ? qn + " 道随堂题" : isRule ? "暂无随堂题" : "术语卡";
+    const f = !isRule && item.group === "阵型模板" ? formationForTerm(item.id) : null;
+    const thumb = f ? '<div class="kcard-thumb">' + formationThumb(f, false) + "</div>" : "";
     return (
-      '<a class="kcard" href="' + base + item.id + '">' +
+      '<a class="kcard' + (f ? " kcard--thumb" : "") + '" href="' + base + item.id + '">' +
+      thumb +
       '<div class="kcard-top"><span class="' + badgeClass(item.level) + '">' + levelName(item.level) + "</span>" +
       "<span>" + esc(item.cat) + "</span></div>" +
       "<h3>" + esc(item.title) + "</h3>" +
@@ -209,16 +212,35 @@
 
   /* ---------- 通用列表页 ---------- */
 
+  /* 分组顺序:规则按主题推进,术语按「先技术/位置,再阵型战术,再判罚与赛制」排列 */
+  const CAT_ORDER_RULE = ["比赛基础", "越位", "手球", "犯规与纪律", "定位球", "裁判与 VAR"];
+  const GROUP_ORDER = [
+    "传控基础", "射门与终结", "对抗与护球",
+    "门将与后防", "中场", "锋线",
+    "阵型模板", "进攻战术", "防守战术",
+    "判罚判定", "判罚形式", "裁判与辅助",
+    "赛制与晋级", "决胜程序", "排名规则",
+    "进攻数据", "控球与传球", "防守与跑动",
+    "训练方法", "负荷与恢复", "看台与氛围"
+  ];
+
+  function orderIndex(list, key) {
+    const i = list.indexOf(key);
+    return i < 0 ? 999 : i;
+  }
+
   function renderList(kind) {
     const isRule = kind === "rule";
     const source = (isRule ? D.rules : D.terms).map((x) => pool[x.id]);
-    const cats = ["全部"].concat(Array.from(new Set(source.map((x) => x.cat))));
+    const catList = Array.from(new Set(source.map((x) => x.cat)));
+    catList.sort((a, b) => orderIndex(isRule ? CAT_ORDER_RULE : GROUP_ORDER, a) - orderIndex(isRule ? CAT_ORDER_RULE : GROUP_ORDER, b));
+    const cats = ["全部"].concat(catList);
     const state = { cat: "全部", q: "", level: "all" };
 
     const title = isRule ? "规则百科" : "术语词典";
     const sub = isRule
-      ? "按「比赛怎么进行、什么算犯规、裁判怎么判」组织。每张卡是一个独立知识点,附随堂小测。规则表述为原创改写,细节以 IFAB 最新版为准。"
-      : "按「看球、踢球、教球」会遇到的说法分类。每张术语卡给出定义、展开解释、比赛场景和常见误解。";
+      ? "按「比赛怎么进行、什么算犯规、裁判怎么判」组织,同类规则集中在一起。每张卡是一个独立知识点,附随堂小测。规则表述为原创改写,细节以 IFAB 最新版为准。"
+      : "按「看球、踢球、教球」会遇到的说法分类,同类术语集中在一起。阵型模板与战术概念分开放,方便按需要查找。";
 
     app.innerHTML =
       '<div class="wrap"><div class="page-head"><h1>' + title + "</h1>" +
@@ -234,7 +256,7 @@
       '<button class="chip" data-lv="basic">入门</button>' +
       '<button class="chip" data-lv="pro">进阶</button>' +
       "</div>" +
-      '<div class="card-grid" id="grid"></div></div>';
+      '<div id="grid"></div></div>';
 
     const grid = app.querySelector("#grid");
 
@@ -244,10 +266,37 @@
         if (state.cat !== "全部" && item.cat !== state.cat) return false;
         if (state.level !== "all" && item.level !== state.level) return false;
         if (!q) return true;
-        const hay = [item.title, item.def || item.one, item.cat, (item.tags || []).join(" ")].join(" ").toLowerCase();
+        const hay = [item.title, item.def || item.one, item.cat, item.group || "", (item.tags || []).join(" ")].join(" ").toLowerCase();
         return hay.includes(q);
       });
-      grid.innerHTML = rows.length ? rows.map(card).join("") : '<p class="empty">没有匹配的条目,换个关键词试试。</p>';
+      if (!rows.length) {
+        grid.innerHTML = '<p class="empty">没有匹配的条目,换个关键词试试。</p>';
+        return;
+      }
+
+      /* 同类型集中:按二级分组归并,再按既定顺序排列 */
+      const buckets = [];
+      rows.forEach((item) => {
+        const key = isRule ? item.cat : (item.group || item.cat);
+        let b = buckets.find((x) => x.key === key);
+        if (!b) buckets.push((b = { key, items: [] }));
+        b.items.push(item);
+      });
+      const order = isRule ? CAT_ORDER_RULE : GROUP_ORDER;
+      buckets.sort((a, b) => orderIndex(order, a.key) - orderIndex(order, b.key));
+
+      grid.innerHTML = buckets
+        .map(
+          (b) =>
+            '<section class="group">' +
+            '<div class="group-head"><h2>' + esc(b.key) + "</h2>" +
+            '<span class="group-count">' + b.items.length + " 条</span>" +
+            (isRule ? "" : '<span class="group-cat">' + esc(b.items[0].cat) + "</span>") +
+            "</div>" +
+            '<div class="card-grid">' + b.items.map(card).join("") + "</div>" +
+            "</section>"
+        )
+        .join("");
     }
 
     app.querySelectorAll("#cat-chips .chip").forEach((btn) => {
@@ -322,6 +371,8 @@
     const ruleLinks = linked.filter((x) => x.kind === "rule");
     const qs = questionsFor(id);
     const cf = t.confuse && t.confuse[0] ? pool[t.confuse[0]] : null;
+    const fig = figureForTerm(id);
+    const figTitle = formationForTerm(id) ? "站位形态" : "一眼看懂";
     const confuseHtml = cf
       ? '<section class="block"><h2>最容易混淆</h2><div class="confuse-row">' +
         '<a class="link-chip" href="#/' + (cf.kind === "rule" ? "rules/" : "terms/") + cf.id + '">' +
@@ -338,6 +389,7 @@
       "</div>" +
       '<section class="block"><h2>一句话定义</h2><p class="lead-p">' + esc(t.one) + "</p></section>" +
       '<section class="block"><h2>展开解释</h2><p>' + esc(t.detail) + "</p></section>" +
+      (fig ? '<section class="block"><h2>' + figTitle + "</h2>" + fig + "</section>" : "") +
       (t.watch ? '<section class="block"><h2>实战里怎么看</h2><div class="panel panel--watch"><p>' + esc(t.watch) + "</p></div></section>" : "") +
       '<section class="block"><h2>比赛场景</h2><div class="panel panel--scene"><p>' + esc(t.scene) + "</p></div></section>" +
       '<section class="block"><h2>常见误解</h2><div class="panel panel--warn"><p>' + esc(t.wrong) + "</p></div></section>" +
@@ -439,6 +491,323 @@
     return a;
   }
 
+  /* ---------- 示意图:全部用内联 SVG 生成,不引入任何图片资源 ---------- */
+
+  const FIG_W = 320;
+  const FIG_H = 208;
+  const FIG_PAD = 12;
+  const FIG_RED = "#e5484d";
+
+  function figX(x) {
+    return FIG_PAD + (x / 100) * (FIG_W - FIG_PAD * 2);
+  }
+  function figY(y) {
+    return FIG_PAD + (y / 100) * (FIG_H - FIG_PAD * 2);
+  }
+  function n(v) {
+    return Number(v).toFixed(1);
+  }
+
+  function figPitchBase() {
+    const l = figX(0), r = figX(100), t = figY(0), b = figY(100);
+    return (
+      '<g fill="none" stroke="var(--pitch-line)" stroke-width="1.2">' +
+      '<rect x="' + n(l) + '" y="' + n(t) + '" width="' + n(r - l) + '" height="' + n(b - t) + '" />' +
+      '<line x1="' + n(figX(50)) + '" y1="' + n(t) + '" x2="' + n(figX(50)) + '" y2="' + n(b) + '" />' +
+      '<circle cx="' + n(figX(50)) + '" cy="' + n(figY(50)) + '" r="' + n((figY(50) - t) * 0.26) + '" />' +
+      '<rect x="' + n(l) + '" y="' + n(figY(32)) + '" width="' + n(figX(13) - l) + '" height="' + n(figY(68) - figY(32)) + '" />' +
+      '<rect x="' + n(figX(87)) + '" y="' + n(figY(32)) + '" width="' + n(r - figX(87)) + '" height="' + n(figY(68) - figY(32)) + '" />' +
+      "</g>"
+    );
+  }
+
+  function figDot(x, y, color, label) {
+    const cx = figX(x), cy = figY(y);
+    return (
+      '<circle cx="' + n(cx) + '" cy="' + n(cy) + '" r="6.6" fill="' + color + '" fill-opacity="0.92" />' +
+      (label
+        ? '<text x="' + n(cx) + '" y="' + n(cy + 0.4) + '" text-anchor="middle" dominant-baseline="central" font-size="6.2" font-weight="700" fill="#fff">' + esc(label) + "</text>"
+        : "")
+    );
+  }
+
+  function figArrow(x1, y1, x2, y2, color, dash) {
+    const ax = figX(x1), ay = figY(y1), bx = figX(x2), by = figY(y2);
+    const ang = Math.atan2(by - ay, bx - ax);
+    const L = 7, s = 0.42;
+    const p1 = [bx - L * Math.cos(ang - s), by - L * Math.sin(ang - s)];
+    const p2 = [bx - L * Math.cos(ang + s), by - L * Math.sin(ang + s)];
+    return (
+      '<line x1="' + n(ax) + '" y1="' + n(ay) + '" x2="' + n(bx) + '" y2="' + n(by) + '" stroke="' + color + '" stroke-width="1.7" stroke-linecap="round"' +
+      (dash ? ' stroke-dasharray="5 4"' : "") + " />" +
+      '<polygon points="' + n(bx) + "," + n(by) + " " + n(p1[0]) + "," + n(p1[1]) + " " + n(p2[0]) + "," + n(p2[1]) + '" fill="' + color + '" />'
+    );
+  }
+
+  function figLink(x1, y1, x2, y2, color) {
+    return (
+      '<line x1="' + n(figX(x1)) + '" y1="' + n(figY(y1)) + '" x2="' + n(figX(x2)) + '" y2="' + n(figY(y2)) +
+      '" stroke="' + color + '" stroke-width="1.3" stroke-dasharray="3 4" opacity="0.85" />'
+    );
+  }
+
+  function figZones(zones, palette) {
+    return zones
+      .map((z) => {
+        const color = palette || "var(--accent)";
+        const x = figX(z.x1), y = figY(z.y1);
+        const w = figX(z.x2) - x, h = figY(z.y2) - y;
+        return (
+          '<rect x="' + n(x) + '" y="' + n(y) + '" width="' + n(w) + '" height="' + n(h) + '" rx="3" fill="' + color +
+          '" fill-opacity="' + (z.op || 0.14) + '" stroke="' + color + '" stroke-opacity="0.4" stroke-width="1" />' +
+          (z.label
+            ? '<text x="' + n(x + w / 2) + '" y="' + n(y + h / 2) + '" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="600" fill="var(--accent-ink)">' + esc(z.label) + "</text>"
+            : "")
+        );
+      })
+      .join("");
+  }
+
+  /* 通用示意图:spec 描述点、箭头、高亮区、越位线、分区网格 */
+  function figureSvg(spec) {
+    const parts = [];
+    if (spec.zones) parts.push(figZones(spec.zones, spec.zoneColor));
+    parts.push(figPitchBase());
+    (spec.vlines || []).forEach((v) => {
+      const x = figX(v.x);
+      parts.push(
+        '<line x1="' + n(x) + '" y1="' + n(figY(0)) + '" x2="' + n(x) + '" y2="' + n(figY(100)) + '" stroke="' + FIG_RED + '" stroke-width="1.5" stroke-dasharray="6 4" opacity="0.9" />' +
+        (v.label ? '<text x="' + n(x + 4) + '" y="' + n(figY(0) + 10) + '" font-size="7.5" font-weight="700" fill="' + FIG_RED + '">' + esc(v.label) + "</text>" : "")
+      );
+    });
+    (spec.grid || []).forEach((g) => {
+      parts.push(
+        '<rect x="' + n(figX(g.x1)) + '" y="' + n(figY(g.y1)) + '" width="' + n(figX(g.x2) - figX(g.x1)) + '" height="' + n(figY(g.y2) - figY(g.y1)) +
+        '" fill="none" stroke="var(--accent)" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="4 4" />'
+      );
+    });
+    (spec.links || []).forEach((l) => parts.push(figLink(l.x1, l.y1, l.x2, l.y2, l.color || "var(--ink-hint)")));
+    (spec.arrows || []).forEach((a) => parts.push(figArrow(a.x1, a.y1, a.x2, a.y2, a.color || "var(--away)", a.dash)));
+    (spec.dots || []).forEach((d) => {
+      const c = d.t === "h" ? "var(--home)" : "var(--away)";
+      parts.push(figDot(d.x, d.y, d.c || c, d.l));
+    });
+    return (
+      '<svg class="figure" viewBox="0 0 ' + FIG_W + " " + FIG_H + '" role="img" aria-label="' + esc(spec.alt || "战术示意图") + '">' +
+      parts.join("") + "</svg>"
+    );
+  }
+
+  /* 阵型缩略图:直接读 formations 的 11 个坐标 */
+  function formationThumb(f, labeled) {
+    const dots = f.slots
+      .map((s) => figDot(s.x, s.y, "var(--home)", labeled ? (s.pos || "").slice(0, 3) : ""))
+      .join("");
+    return (
+      '<svg class="figure' + (labeled ? "" : " figure--thumb") + '" viewBox="0 0 ' + FIG_W + " " + FIG_H +
+      '" role="img" aria-label="' + esc(f.name) + ' 站位示意">' + figPitchBase() + dots + "</svg>"
+    );
+  }
+
+  const TERM_FORMATION = {
+    "t-442": "f-442", "t-433": "f-433", "t-4231": "f-4231", "t-352": "f-352",
+    "t-4141": "f-4141", "t-442diamond": "f-442d", "t-343": "f-343", "t-532": "f-532"
+  };
+
+  function formationForTerm(id) {
+    const fid = TERM_FORMATION[id];
+    return fid ? D.formations.find((x) => x.id === fid) : null;
+  }
+
+  /* 概念图:蓝点=防守方,红点=进攻方(与战术板同一套配色) */
+  const FIGURES = {
+    "t-offside": {
+      alt: "越位判定示意",
+      dots: [
+        { x: 8, y: 50, t: "h", l: "GK" },
+        { x: 45, y: 16, t: "h" }, { x: 45, y: 38, t: "h" }, { x: 45, y: 62, t: "h" }, { x: 45, y: 84, t: "h" },
+        { x: 36, y: 28, t: "a", l: "传" }, { x: 57, y: 60, t: "a", l: "接" }
+      ],
+      vlines: [{ x: 45, label: "越位线" }],
+      arrows: [{ x1: 36, y1: 28, x2: 55, y2: 58, color: "var(--away)", dash: true }],
+      caption: "蓝点防守、红点进攻。接球人已越过倒数第二名防守球员,球出脚的瞬间就定住了判罚,之后跑多远都不改结论。"
+    },
+    "t-offsidetrap": {
+      alt: "造越位站位示意",
+      dots: [
+        { x: 10, y: 50, t: "h", l: "GK" },
+        { x: 46, y: 14, t: "h" }, { x: 46, y: 38, t: "h" }, { x: 46, y: 62, t: "h" }, { x: 46, y: 86, t: "h" },
+        { x: 52, y: 26, t: "a", l: "前" }, { x: 54, y: 74, t: "a", l: "前" },
+        { x: 28, y: 80, t: "a", l: "传" }
+      ],
+      arrows: [
+        { x1: 38, y1: 14, x2: 46, y2: 14, color: "var(--home)" },
+        { x1: 38, y1: 38, x2: 46, y2: 38, color: "var(--home)" },
+        { x1: 38, y1: 62, x2: 46, y2: 62, color: "var(--home)" },
+        { x1: 38, y1: 86, x2: 46, y2: 86, color: "var(--home)" }
+      ],
+      vlines: [{ x: 46, label: "四人齐平" }],
+      caption: "四名后卫必须在对手出球的一瞬一起前压。任何一个人慢半步,他就成了最后一名防守者,这条线立刻失效。"
+    },
+    "t-halfspace": {
+      alt: "肋部区域示意",
+      zones: [
+        { x1: 28, y1: 0, x2: 42, y2: 100, label: "肋部" },
+        { x1: 58, y1: 0, x2: 72, y2: 100, label: "肋部" }
+      ],
+      dots: [
+        { x: 6, y: 50, t: "h", l: "GK" },
+        { x: 40, y: 18, t: "h" }, { x: 40, y: 40, t: "h" }, { x: 40, y: 60, t: "h" }, { x: 40, y: 82, t: "h" },
+        { x: 66, y: 34, t: "a", l: "接" }, { x: 24, y: 66, t: "a", l: "传" }
+      ],
+      arrows: [{ x1: 26, y1: 66, x2: 64, y2: 36, color: "var(--away)", dash: true }],
+      caption: "两条高亮带就是肋部:边线以内、中卫以外。在这里接球的人既能直面中卫,也能一脚斜插边路,是防守最难处理的位置。"
+    },
+    "t-overlap": {
+      alt: "边路套边示意",
+      dots: [
+        { x: 6, y: 50, t: "h", l: "GK" },
+        { x: 42, y: 30, t: "h" }, { x: 42, y: 50, t: "h" }, { x: 42, y: 70, t: "h" },
+        { x: 60, y: 20, t: "a", l: "边锋" }, { x: 46, y: 10, t: "a", l: "边卫" }
+      ],
+      arrows: [
+        { x1: 46, y1: 10, x2: 74, y2: 12, color: "var(--away)", dash: true },
+        { x1: 60, y1: 20, x2: 56, y2: 30, color: "var(--away)" }
+      ],
+      caption: "边后卫必须跑到比持球人更靠前的位置(虚线),两人不在同一条线上才会形成二打一。"
+    },
+    "t-one-two": {
+      alt: "二过一示意",
+      dots: [
+        { x: 46, y: 56, t: "a", l: "A" }, { x: 62, y: 40, t: "a", l: "B" },
+        { x: 55, y: 48, t: "h", l: "守" }
+      ],
+      arrows: [
+        { x1: 47, y1: 55, x2: 61, y2: 41, color: "var(--away)" },
+        { x1: 62, y1: 40, x2: 76, y2: 54, color: "var(--away)", dash: true }
+      ],
+      caption: "A 传给 B 之后立刻前插, B 必须在防守人转身之前把球送回空当。慢半拍这个配合就没了。"
+    },
+    "t-throughball": {
+      alt: "直塞示意",
+      dots: [
+        { x: 6, y: 50, t: "h", l: "GK" },
+        { x: 60, y: 16, t: "h" }, { x: 60, y: 38, t: "h" }, { x: 60, y: 62, t: "h" }, { x: 60, y: 84, t: "h" },
+        { x: 44, y: 50, t: "a", l: "传" }, { x: 50, y: 32, t: "a", l: "跑" }
+      ],
+      arrows: [
+        { x1: 45, y1: 50, x2: 78, y2: 50, color: "var(--away)", dash: true },
+        { x1: 50, y1: 32, x2: 76, y2: 26, color: "var(--away)" }
+      ],
+      caption: "直塞的落点在防线身后:球从两名中卫之间穿过,接球人同时斜插。传球和跑动必须同时启动。"
+    },
+    "t-cross": {
+      alt: "传中落点示意",
+      zones: [{ x1: 78, y1: 30, x2: 100, y2: 70, label: "落点区", op: 0.1 }],
+      dots: [
+        { x: 8, y: 50, t: "h", l: "GK" },
+        { x: 86, y: 36, t: "h" }, { x: 86, y: 62, t: "h" },
+        { x: 70, y: 14, t: "a", l: "传" }, { x: 90, y: 50, t: "a", l: "包" }
+      ],
+      arrows: [{ x1: 71, y1: 16, x2: 88, y2: 44, color: "var(--away)", dash: true }],
+      caption: "好的传中落在门将和后卫线之间那块区域。传到门将怀里或无人区,数量再多也没有威胁。"
+    },
+    "t-highpress": {
+      alt: "高位逼抢区域示意",
+      zones: [{ x1: 62, y1: 0, x2: 100, y2: 100, label: "压迫区", op: 0.11 }],
+      dots: [
+        { x: 84, y: 24, t: "h" }, { x: 84, y: 44, t: "h" }, { x: 84, y: 66, t: "h" }, { x: 84, y: 86, t: "h" },
+        { x: 72, y: 18, t: "a", l: "逼" }, { x: 70, y: 42, t: "a" }, { x: 70, y: 64, t: "a" },
+        { x: 66, y: 82, t: "a", l: "封" }
+      ],
+      arrows: [
+        { x1: 74, y1: 18, x2: 83, y2: 22, color: "var(--away)" },
+        { x1: 68, y1: 82, x2: 78, y2: 86, color: "var(--away)" }
+      ],
+      caption: "逼抢是把对方压在出球区里,靠封传球线路而不是靠抢。移动是整体的,一个人冲上去没有意义。"
+    },
+    "t-lowblock": {
+      alt: "低位防守区域示意",
+      zones: [{ x1: 0, y1: 0, x2: 32, y2: 100, label: "紧凑区", op: 0.11 }],
+      dots: [
+        { x: 8, y: 50, t: "h", l: "GK" },
+        { x: 18, y: 20, t: "h" }, { x: 18, y: 40, t: "h" }, { x: 18, y: 60, t: "h" }, { x: 18, y: 80, t: "h" },
+        { x: 28, y: 26, t: "h" }, { x: 28, y: 44, t: "h" }, { x: 28, y: 56, t: "h" }, { x: 28, y: 74, t: "h" },
+        { x: 46, y: 34, t: "a" }, { x: 46, y: 66, t: "a" }
+      ],
+      caption: "低位防守把两排人收进本方三十米,主动放弃前场。对手只能在外围倒脚,进不了禁区就是成功。"
+    },
+    "t-counter": {
+      alt: "反击路线示意",
+      dots: [
+        { x: 40, y: 34, t: "h", l: "抢" },
+        { x: 64, y: 30, t: "a", l: "跑" }, { x: 70, y: 66, t: "a", l: "跟" },
+        { x: 78, y: 50, t: "h" }, { x: 88, y: 34, t: "h" }
+      ],
+      arrows: [
+        { x1: 42, y1: 34, x2: 76, y2: 42, color: "var(--away)", dash: true },
+        { x1: 64, y1: 30, x2: 80, y2: 40, color: "var(--away)" }
+      ],
+      caption: "反击的质量取决于抢断后的第一脚:往前一脚就形成单刀,往后一脚就退回阵地进攻。"
+    },
+    "t-zone": {
+      alt: "区域防守分区示意",
+      grid: [
+        { x1: 0, y1: 0, x2: 33, y2: 50 }, { x1: 33, y1: 0, x2: 66, y2: 50 }, { x1: 66, y1: 0, x2: 100, y2: 50 },
+        { x1: 0, y1: 50, x2: 33, y2: 100 }, { x1: 33, y1: 50, x2: 66, y2: 100 }, { x1: 66, y1: 50, x2: 100, y2: 100 }
+      ],
+      dots: [
+        { x: 16, y: 25, t: "h" }, { x: 50, y: 25, t: "h" }, { x: 84, y: 25, t: "h" },
+        { x: 16, y: 75, t: "h" }, { x: 50, y: 75, t: "h" }, { x: 84, y: 75, t: "h" }
+      ],
+      caption: "每名防守球员守一个格子,盯的是进入格子的人。对手跑出格就交接给队友,不跟出去。"
+    },
+    "t-mantoman": {
+      alt: "人盯人示意",
+      dots: [
+        { x: 40, y: 16, t: "h" }, { x: 40, y: 38, t: "h" }, { x: 40, y: 62, t: "h" }, { x: 40, y: 84, t: "h" },
+        { x: 48, y: 14, t: "a" }, { x: 50, y: 40, t: "a" }, { x: 47, y: 64, t: "a" }, { x: 50, y: 86, t: "a" }
+      ],
+      links: [
+        { x1: 40, y1: 16, x2: 48, y2: 14 },
+        { x1: 40, y1: 38, x2: 50, y2: 40 },
+        { x1: 40, y1: 62, x2: 47, y2: 64 },
+        { x1: 40, y1: 84, x2: 50, y2: 86 }
+      ],
+      caption: "一人对一个,跟到哪里防到哪里。好处是贴身紧,代价是对手一次交叉跑位就能把整条防线带走。"
+    },
+    "t-wingback": {
+      alt: "边翼卫覆盖范围示意",
+      zones: [{ x1: 4, y1: 2, x2: 96, y2: 24, label: "整条边路", op: 0.1 }],
+      dots: [
+        { x: 8, y: 50, t: "h", l: "GK" },
+        { x: 30, y: 34, t: "h" }, { x: 30, y: 50, t: "h" }, { x: 30, y: 66, t: "h" },
+        { x: 20, y: 12, t: "a", l: "翼卫" }, { x: 78, y: 12, t: "a", l: "→" }
+      ],
+      arrows: [{ x1: 22, y1: 12, x2: 74, y2: 12, color: "var(--away)", dash: true }],
+      caption: "边翼卫的活动范围从本方角旗区到对方角旗区。他跑不动,三中卫体系的两侧就是空的。"
+    },
+    "t-switch": {
+      alt: "转移球示意",
+      dots: [
+        { x: 20, y: 78, t: "a", l: "持" }, { x: 68, y: 20, t: "a", l: "接" },
+        { x: 44, y: 30, t: "h" }, { x: 44, y: 52, t: "h" }, { x: 44, y: 74, t: "h" }, { x: 44, y: 92, t: "h" }
+      ],
+      arrows: [{ x1: 22, y1: 76, x2: 66, y2: 22, color: "var(--away)", dash: true }],
+      caption: "转移的价值在于逼着对手整条防线横移。球换了一侧而对手阵型没动,那只是一次普通传球。"
+    }
+  };
+
+  function figureForTerm(id) {
+    const f = formationForTerm(id);
+    if (f) return '<div class="figure-box">' + formationThumb(f, true) +
+      '<p class="figure-cap">' + esc(f.name) + " · " + esc(f.desc) + "</p></div>";
+    const spec = FIGURES[id];
+    if (!spec) return "";
+    return '<div class="figure-box">' + figureSvg(spec) +
+      '<p class="figure-cap">' + esc(spec.caption) + "</p></div>";
+  }
+
   /* ---------- 战术板 ---------- */
 
   const PITCH_W = 1050;
@@ -455,42 +824,157 @@
     };
   }
 
+  /* 位置标签 -> 中文名与职责,用于鼠标悬停提示 */
+  const POS_INFO = {
+    GK: ["门将", "最后一道防线。本方禁区内可以合法用手触球,职责是扑救、出击处理身后球、指挥整条防线。"],
+    CB: ["中后卫", "防线中路。盯防对方中锋、争顶第一落点,并在整条线移动时负责指挥。"],
+    LB: ["左后卫", "防线左侧。兼顾边路防守与前插助攻,进攻时要为身前的队友提供宽度。"],
+    RB: ["右后卫", "防线右侧。职责与左后卫对称。"],
+    DM: ["后腰", "站在后卫线之前,负责拦截、保护防线身前,并承担由守转攻的第一脚出球。"],
+    CM: ["中场", "中场中路。负责接应串联与区域覆盖,丢球后就地反抢的第一人。"],
+    LM: ["左前卫", "四中场体系里的左侧中场,需要覆盖整条边路的攻防往返。"],
+    RM: ["右前卫", "四中场体系里的右侧中场,职责与左前卫对称。"],
+    AM: ["前腰", "站在中场与锋线之间,负责串联与创造机会,主要活动在对方肋部。"],
+    LW: ["左边锋", "锋线左侧。以突破、内切或传中制造机会,回防任务相对轻。"],
+    RW: ["右边锋", "锋线右侧。职责与左边锋对称。"],
+    ST: ["中锋", "顶在最前面。负责终结进攻,并用背身拿球为队友争取压上的时间。"],
+    LWB: ["左翼卫", "三中卫体系里的左侧翼卫。一个人负责整条左边路,跑动距离通常全队最高。"],
+    RWB: ["右翼卫", "三中卫体系里的右侧翼卫。职责与左翼卫对称。"],
+    "跑位": ["跑位球员", "教学场景里标记的进攻跑动点,用来对照越位线与防线位置。"],
+    "前锋": ["前锋", "教学场景里标记的进攻球员,通常压在防守方最后一条线上。"]
+  };
+
+  /* 站位识别:把非门将球员按横坐标分线,相邻间隔超过阈值就断开
+   * 阈值取 10(约合 10 米),刚好能把 4-3-3 的三名中场并成一条、把 4-4-2 菱形拆开
+   */
+  const SHAPE_ALIAS = { "4-1-2-1-2": "4-4-2 菱形", "4-2-1-3": "4-2-1-3" };
+
+  function detectShape(players) {
+    if (!Array.isArray(players)) return "";
+    const field = players.filter((p) => p.pos !== "GK");
+    if (field.length < 5) return "";
+    const xs = field.map((p) => p.x).sort((a, b) => a - b);
+    const lines = [];
+    let cur = [xs[0]];
+    for (let i = 1; i < xs.length; i++) {
+      if (xs[i] - xs[i - 1] > 10) {
+        lines.push(cur.length);
+        cur = [];
+      }
+      cur.push(xs[i]);
+    }
+    lines.push(cur.length);
+    const key = lines.join("-");
+    return SHAPE_ALIAS[key] || key;
+  }
+
+  function updateShape() {
+    const nameEl = document.getElementById("shape-name");
+    if (!nameEl) return;
+    const shape = detectShape(board.home) || "自定";
+    nameEl.textContent = shape;
+    const f = D.formations.find((x) => x.id === board.formation);
+    const hint = document.getElementById("shape-hint");
+    if (hint) {
+      if (!f) {
+        hint.textContent = "";
+      } else if (f.name.indexOf(shape) === 0) {
+        hint.textContent = "与模板一致";
+        hint.className = "shape-hint is-match";
+      } else {
+        hint.textContent = "模板为 " + f.name;
+        hint.className = "shape-hint is-diff";
+      }
+    }
+  }
+
   function renderTactics() {
     board = store.get("fb.board", null) || defaultBoard("f-433");
     if (!Array.isArray(board.home)) board = defaultBoard("f-433");
 
     app.innerHTML =
       '<div class="wrap"><div class="page-head"><h1>战术板</h1>' +
-      '<p class="page-sub">拖动圆点调整站位。阵型模板来自通用战术概念,不绑定任何真实球队或球员。保存的站位只存在你自己的浏览器里,不会上传。</p></div>' +
-      '<div class="board-toolbar" id="f-bar">' +
-      D.formations.map((f) => '<button class="chip" data-f="' + f.id + '">' + esc(f.name) + "</button>").join("") +
+      '<p class="page-sub">拖动圆点调整站位,阵型名称会跟着变。悬停球员圆点可以看到位置名称与职责。背景的虚线是场地区域参照。保存的站位只存在你自己的浏览器里,不会上传。</p></div>' +
+      '<h2 class="sec-label">阵型模板</h2>' +
+      '<div class="formation-picker" id="f-pick">' +
+      D.formations
+        .map(
+          (f) =>
+            '<button class="fcard" data-f="' + f.id + '">' +
+            '<span class="fcard-thumb">' + formationThumb(f, false) + "</span>" +
+            '<span class="fcard-name">' + esc(f.name) + "</span></button>"
+        )
+        .join("") +
+      "</div>" +
+      '<div class="shape-strip"><span class="shape-k">当前站位</span>' +
+      '<b id="shape-name">4-3-3</b><span class="shape-hint" id="shape-hint"></span></div>' +
+      '<div class="pitch-wrap"><svg class="pitch" id="pitch" viewBox="0 0 ' + PITCH_W + " " + PITCH_H + '" role="img" aria-label="足球战术板"></svg>' +
+      '<div class="board-tip" id="board-tip"></div></div>' +
+      '<div class="board-toolbar" id="board-actions">' +
       '<button class="chip" data-act="away">显示对手</button>' +
       '<button class="chip" data-act="save">保存</button>' +
       '<button class="chip" data-act="load">载入</button>' +
-      '<button class="chip" data-act="reset">重置</button>' +
+      '<button class="chip" data-act="reset">恢复模板</button>' +
       "</div>" +
-      '<div class="pitch-wrap"><svg class="pitch" id="pitch" viewBox="0 0 ' + PITCH_W + " " + PITCH_H + '" role="img" aria-label="足球战术板"></svg></div>' +
       '<p class="board-note" id="board-note">提示:按住圆点拖动即可调整位置。切换阵型会用模板覆盖当前站位。</p>' +
       '<div id="scenario-area"></div>' +
-      '<h2 style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hint);margin:0 0 6px">阵型职责</h2>' +
+      '<h2 class="sec-label">阵型职责</h2>' +
       '<div class="role-list" id="roles"></div></div>';
 
     paintBoard();
     paintRoles();
     bindBoard();
     paintScenarios();
+    paintPicker();
+  }
 
-    const activeF = app.querySelector('#f-bar .chip[data-f="' + board.formation + '"]');
-    if (activeF) activeF.classList.add("is-on");
-    if (board.away) {
-      const awayBtn = app.querySelector('#f-bar .chip[data-act="away"]');
-      if (awayBtn) awayBtn.classList.add("is-on");
+  function paintPicker() {
+    const pick = document.getElementById("f-pick");
+    if (!pick) return;
+    Array.from(pick.querySelectorAll(".fcard")).forEach((b) => {
+      b.classList.toggle("is-on", b.dataset.f === board.formation);
+    });
+  }
+
+  /* 区域参照:纵向三区(后场/中场/前场)+ 横向五通道(左路/左肋/中路/右肋/右路)
+   * 只画极淡的分隔线,目的是让拖动圆点时知道自己在往哪个区域放人。
+   */
+  function pitchZones() {
+    const x0 = 20, x1 = 1030, y0 = 20, y1 = 660;
+    const col = "var(--pitch-line)";
+    const thirds = [x0, x0 + (x1 - x0) / 3, x0 + 2 * (x1 - x0) / 3, x1];
+    const chans = [0, 1, 2, 3, 4, 5].map((i) => y0 + (i * (y1 - y0)) / 5);
+    let s = '<g class="pitch-zones" pointer-events="none">';
+
+    for (let i = 1; i < 5; i++) {
+      s += '<line x1="' + x0 + '" y1="' + chans[i].toFixed(1) + '" x2="' + x1 + '" y2="' + chans[i].toFixed(1) +
+        '" stroke="' + col + '" stroke-width="1" stroke-dasharray="5 9" opacity="0.5" />';
     }
+    for (let i = 1; i < 3; i++) {
+      s += '<line x1="' + thirds[i].toFixed(1) + '" y1="' + y0 + '" x2="' + thirds[i].toFixed(1) + '" y2="' + y1 +
+        '" stroke="' + col + '" stroke-width="1" stroke-dasharray="2 8" opacity="0.85" />';
+    }
+
+    const tnames = ["后场", "中场", "前场"];
+    for (let i = 0; i < 3; i++) {
+      s += '<text x="' + ((thirds[i] + thirds[i + 1]) / 2).toFixed(1) + '" y="' + (y0 + 17) +
+        '" text-anchor="middle" font-size="11" letter-spacing="1.5" fill="var(--ink-hint)" opacity="0.55">' + tnames[i] + "</text>";
+    }
+
+    const cnames = ["左路", "左肋", "中路", "右肋", "右路"];
+    for (let i = 0; i < 5; i++) {
+      const cy = (chans[i] + chans[i + 1]) / 2;
+      s += '<text x="9" y="' + cy.toFixed(1) + '" transform="rotate(-90 9 ' + cy.toFixed(1) +
+        ')" text-anchor="middle" font-size="9.5" letter-spacing="0.5" fill="var(--ink-hint)" opacity="0.62">' + cnames[i] + "</text>";
+    }
+
+    return s + "</g>";
   }
 
   function pitchSvg(inner) {
     const stroke = "var(--pitch-line)";
     return (
+      pitchZones() +
       '<g stroke="' + stroke + '" fill="none" stroke-width="2">' +
       '<rect x="20" y="20" width="1010" height="640" />' +
       '<line x1="525" y1="20" x2="525" y2="660" />' +
@@ -526,6 +1010,28 @@
     const note = document.getElementById("board-note");
     const f = D.formations.find((x) => x.id === board.formation);
     if (note && f) note.textContent = "当前阵型:" + f.name + " · " + f.desc;
+    updateShape();
+  }
+
+  /* 悬停提示:显示位置中文名与职责,位置跟随圆点 */
+  function showTip(g, p) {
+    const tip = document.getElementById("board-tip");
+    const wrap = document.querySelector(".pitch-wrap");
+    if (!tip || !wrap) return;
+    const info = POS_INFO[p.pos] || [p.pos || "球员", "教学场景里自定义的标记位置。"];
+    const r = g.getBoundingClientRect();
+    const w = wrap.getBoundingClientRect();
+    tip.innerHTML =
+      "<b>" + esc(info[0]) + "</b>" +
+      (info[1] ? '<p>' + esc(info[1]) + "</p>" : "");
+    tip.style.left = r.left - w.left + r.width / 2 + "px";
+    tip.style.top = r.top - w.top - 10 + "px";
+    tip.classList.add("is-on");
+  }
+
+  function hideTip() {
+    const tip = document.getElementById("board-tip");
+    if (tip) tip.classList.remove("is-on");
   }
 
   /* 越位线:只在教学场景里出现,表示防守方的最后一条横线 */
@@ -570,9 +1076,24 @@
     svg.addEventListener("pointerdown", (e) => {
       const g = e.target.closest(".player");
       if (!g) return;
+      hideTip();
       dragging = { team: g.dataset.team, i: Number(g.dataset.i) };
       g.setPointerCapture(e.pointerId);
       e.preventDefault();
+    });
+
+    /* 悬停显示位置名称与职责 */
+    svg.addEventListener("pointerover", (e) => {
+      if (dragging) return;
+      const g = e.target.closest(".player");
+      if (!g) return;
+      const arr = g.dataset.team === "home" ? board.home : board.away;
+      const p = arr && arr[Number(g.dataset.i)];
+      if (p) showTip(g, p);
+    });
+
+    svg.addEventListener("pointerout", (e) => {
+      if (e.target.closest(".player")) hideTip();
     });
 
     svg.addEventListener("pointermove", (e) => {
@@ -589,6 +1110,7 @@
       arr[dragging.i].y = y;
       const g = svg.querySelector('.player[data-team="' + dragging.team + '"][data-i="' + dragging.i + '"]');
       if (g) g.setAttribute("transform", "translate(" + ((x / 100) * PITCH_W).toFixed(1) + "," + ((y / 100) * PITCH_H).toFixed(1) + ")");
+      if (dragging.team === "home") updateShape();
     });
 
     svg.addEventListener("pointerup", () => {
@@ -598,23 +1120,23 @@
       dragging = null;
     });
 
-    app.querySelectorAll("#f-bar .chip").forEach((btn) => {
+    app.querySelectorAll("#f-pick [data-f]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const f = btn.dataset.f;
+        board.formation = f;
+        board.lineX = null;
+        const tpl = D.formations.find((x) => x.id === f);
+        if (!tpl) return;
+        board.home = tpl.slots.map((s) => ({ ...s }));
+        paintPicker();
+        paintBoard();
+        paintRoles();
+      });
+    });
+
+    app.querySelectorAll("#board-actions [data-act]").forEach((btn) => {
+      btn.addEventListener("click", () => {
         const act = btn.dataset.act;
-        if (f) {
-          board.formation = f;
-          board.lineX = null;
-          const tpl = D.formations.find((x) => x.id === f);
-          board.home = tpl.slots.map((s) => ({ ...s }));
-          if (btn.parentElement) {
-            Array.from(btn.parentElement.querySelectorAll(".chip[data-f]")).forEach((b) => b.classList.remove("is-on"));
-            btn.classList.add("is-on");
-          }
-          paintBoard();
-          paintRoles();
-          return;
-        }
         if (act === "away") {
           if (board.away) {
             board.away = null;
@@ -634,6 +1156,7 @@
           const saved = store.get("fb.board", null);
           if (saved && Array.isArray(saved.home)) {
             board = saved;
+            paintPicker();
             paintBoard();
             paintRoles();
             flash("已载入上次保存的站位。");
@@ -643,6 +1166,7 @@
         }
         if (act === "reset") {
           board = defaultBoard(board.formation);
+          paintPicker();
           paintBoard();
           paintRoles();
           flash("已恢复该阵型的默认站位。");
@@ -666,7 +1190,7 @@
     const area = document.getElementById("scenario-area");
     if (!area) return;
     area.innerHTML =
-      '<h2 style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-hint);margin:32px 0 10px">教学场景</h2>' +
+      '<h2 class="sec-label" style="margin-top:32px">教学场景</h2>' +
       '<div class="chips" id="sc-bar">' +
       D.scenarios.map((s, i) => '<button class="chip" data-s="' + i + '">' + esc(s.title.replace("教学场景:", "")) + "</button>").join("") +
       "</div>" +
@@ -711,6 +1235,8 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-27 · 结构重整:规则百科与术语词典改为「同类型集中」分组显示——规则按主题分为 " + CAT_ORDER_RULE.length + " 组,术语在 8 个分类下再分 " + GROUP_ORDER.length + " 个小组(阵型模板与战术概念分开)。阵型术语卡与阵型模板列表加入站位缩略图,另有 " + Object.keys(FIGURES).length + " 条术语配示意图。</li>" +
+      "<li>2026-11-27 · 战术板增强:阵型选择改为带缩略图的卡片;拖动球员后自动识别并显示当前站位(如 3-3-4),并提示是否偏离模板;悬停球员圆点显示位置中文名与职责;球场背景增加后场/中场/前场与五通道的区域参照线。</li>" +
       "<li>2026-11-27 · 术语卡加深:" + D.terms.length + " 条术语各补「实战里怎么看」(场上的识别信号)与「最容易混淆」(与相邻术语的分界),术语卡正文体量提升约七成。</li>" +
       "<li>2026-11-27 · 规则卡加深:" + D.rules.length + " 条规则各补「裁判现场判断顺序」与「和相邻规则怎么分」,详情页新增两个区块。</li>" +
       "<li>2026-11-27 · 战术板扩充:阵型模板增至 " + D.formations.length + " 个(新增 4-1-4-1、4-4-2 菱形中场、3-4-3、5-3-2),教学场景增至 " + D.scenarios.length + " 个(新增高位逼抢封线、边路套边、反击选向);越位类场景新增可视化越位线;" +
@@ -743,7 +1269,7 @@
       moduleCard("02", "术语词典", "技术动作、位置角色、阵型战术、赛制、数据指标、训练体能与球迷文化,看不懂的词在这里查。", "#/terms", D.terms.length + " 个词条") +
       moduleCard("03", "学习路径", "入门、进阶、裁判向、教练战术向、球迷速查五条路线,读完自动打勾。", "#/paths", D.paths.length + " 条路径") +
       moduleCard("04", "测验中心", "题目绑定到具体知识点,答错给解析、自动进错题本,答对移出。", "#/quiz", D.questions.length + " 道题") +
-      moduleCard("05", "战术板", D.formations.length + " 个阵型模板、" + D.scenarios.length + " 个教学场景,配位置职责说明,拖动圆点理解越位线与防线站位。", "#/tactics", D.formations.length + " 个阵型") +
+      moduleCard("05", "战术板", D.formations.length + " 个阵型模板(带缩略图)、" + D.scenarios.length + " 个教学场景。拖动圆点改站位,阵型名称自动识别,悬停球员可看位置职责,背景虚线是区域参照。", "#/tactics", D.formations.length + " 个阵型") +
       moduleCard("06", "关于与来源", "内容原则、免责声明、纠错入口和更新日志。", "#/about", "必读") +
       "</section></div>";
   }

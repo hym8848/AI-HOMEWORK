@@ -323,7 +323,72 @@ h1, h2, h3, h4 { line-height: 1.3; }
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 14px;
-  padding-bottom: 64px;
+}
+
+/* 同类型集中:每个二级分组一个小节 */
+.group { margin-bottom: 32px; }
+
+.group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--line);
+}
+
+.group-head h2 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+
+.group-count {
+  font-size: 12px;
+  color: var(--ink-hint);
+  font-variant-numeric: tabular-nums;
+}
+
+.group-cat {
+  margin-left: auto;
+  padding: 2px 9px;
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  color: var(--ink-hint);
+  border: 1px solid var(--line);
+  border-radius: 100px;
+  white-space: nowrap;
+}
+
+#grid { padding-bottom: 64px; }
+
+/* 示意图:内联 SVG 生成,配色与战术板一致 */
+.figure-box {
+  padding: 14px 14px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.figure { display: block; width: 100%; height: auto; }
+
+.figure-cap {
+  margin: 11px 2px 0;
+  font-size: 13.5px;
+  line-height: 1.68;
+  color: var(--ink-soft);
+}
+
+.kcard--thumb { padding-top: 0; }
+
+.kcard-thumb {
+  margin: 0 -20px 10px;
+  padding: 10px 10px 0;
+  background: var(--pitch);
+  border-radius: var(--radius) var(--radius) 0 0;
+  overflow: hidden;
 }
 
 .kcard {
@@ -792,7 +857,90 @@ h1, h2, h3, h4 { line-height: 1.3; }
 
 .board-toolbar .chip { font-size: 12.5px; padding: 6px 10px; }
 
+/* 阵型选择器:每个模板配一张站位缩略图 */
+.sec-label {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-hint);
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+
+.formation-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.fcard {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.fcard:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+
+.fcard.is-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+
+.fcard-thumb { display: block; padding: 8px 8px 2px; background: var(--pitch); }
+.fcard-thumb .figure { display: block; width: 100%; height: auto; }
+
+.fcard-name {
+  display: block;
+  padding: 7px 8px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fcard.is-on .fcard-name { color: var(--accent-ink); }
+
+/* 当前站位:拖动后实时更新 */
+.shape-strip {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.shape-k {
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-hint);
+}
+
+#shape-name {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.shape-hint { font-size: 12.5px; color: var(--ink-hint); }
+.shape-hint.is-match { color: var(--ok-ink); }
+.shape-hint.is-diff { color: var(--warn-ink); }
+
 .pitch-wrap {
+  position: relative;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--pitch);
@@ -800,6 +948,28 @@ h1, h2, h3, h4 { line-height: 1.3; }
   margin-bottom: 16px;
   touch-action: none;
 }
+
+/* 悬停提示 */
+.board-tip {
+  position: absolute;
+  z-index: 30;
+  max-width: 240px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.16);
+  opacity: 0;
+  transform: translate(-50%, -100%) scale(0.96);
+  transition: opacity 0.1s ease, transform 0.1s ease;
+  pointer-events: none;
+}
+
+.board-tip.is-on { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+
+.board-tip b { display: block; font-size: 13.5px; color: var(--ink); margin-bottom: 3px; }
+
+.board-tip p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-soft); }
 
 .pitch { display: block; width: 100%; height: auto; }
 
