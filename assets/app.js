@@ -439,7 +439,8 @@
     return {
       formation: f.id,
       home: f.slots.map((s) => ({ ...s })),
-      away: null
+      away: null,
+      lineX: null
     };
   }
 
@@ -510,10 +511,22 @@
     const away = board.away
       ? board.away.map((p, i) => playerMarkup(p, "away", i)).join("")
       : "";
-    svg.innerHTML = pitchSvg(home + away);
+    svg.innerHTML = pitchSvg(offsideLineMarkup(board.lineX) + home + away);
     const note = document.getElementById("board-note");
     const f = D.formations.find((x) => x.id === board.formation);
     if (note && f) note.textContent = "当前阵型:" + f.name + " · " + f.desc;
+  }
+
+  /* 越位线:只在教学场景里出现,表示防守方的最后一条横线 */
+  function offsideLineMarkup(lineX) {
+    if (typeof lineX !== "number" || lineX <= 0 || lineX >= 100) return "";
+    const x = (lineX / 100) * PITCH_W;
+    return (
+      '<g class="offside-line">' +
+      '<line x1="' + x + '" y1="20" x2="' + x + '" y2="660" stroke="#e5484d" stroke-width="2.5" stroke-dasharray="10 8" opacity="0.85" />' +
+      '<text x="' + (x + 8) + '" y="38" font-size="12" font-weight="600" fill="#e5484d">越位线</text>' +
+      "</g>"
+    );
   }
 
   function playerMarkup(p, team, i) {
@@ -580,6 +593,7 @@
         const act = btn.dataset.act;
         if (f) {
           board.formation = f;
+          board.lineX = null;
           const tpl = D.formations.find((x) => x.id === f);
           board.home = tpl.slots.map((s) => ({ ...s }));
           if (btn.parentElement) {
@@ -650,7 +664,12 @@
     area.querySelectorAll("#sc-bar .chip").forEach((btn) => {
       btn.addEventListener("click", () => {
         const s = D.scenarios[Number(btn.dataset.s)];
-        board = { formation: board.formation, home: s.home.map((p) => ({ ...p })), away: s.away.map((p) => ({ ...p })) };
+        board = {
+          formation: board.formation,
+          home: s.home.map((p) => ({ ...p })),
+          away: s.away.map((p) => ({ ...p })),
+          lineX: typeof s.lineX === "number" ? s.lineX : null
+        };
         paintBoard();
         const body = document.getElementById("sc-body");
         body.innerHTML =
@@ -681,6 +700,8 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-27 · 战术板扩充:阵型模板增至 " + D.formations.length + " 个(新增 4-1-4-1、4-4-2 菱形中场、3-4-3、5-3-2),教学场景增至 " + D.scenarios.length + " 个(新增高位逼抢封线、边路套边、反击选向);越位类场景新增可视化越位线;" +
+      "术语补 3-4-3 与 5-3-2 两条并配题。</li>" +
       "<li>2026-11-27 · 术语扩至 " + D.terms.length + " 条:新增训练与体能(热身、周期化、敏捷训练、核心力量、恢复)、球迷文化(德比、死忠看台、TIFO、客场文化)、比赛组织与数据指标补充,同步新增 24 道配套题。</li>" +
       "<li>2026-11-27 · 规则扩至 " + D.rules.length + " 条:补入场地球场、人数换人、死球活球、DOGSO、严重犯规、裁判权限、VAR 流程、点球大战、任意球执行、官员判罚;学习路径增至 " + D.paths.length + " 条。</li>" +
       "<li>2026-11 · 站点上线:首发 10 张规则卡、36 张术语卡、40 道题、2 条学习路径、4 个阵型模板、2 个战术教学场景。</li>" +
@@ -709,7 +730,7 @@
       moduleCard("02", "术语词典", "技术动作、位置角色、阵型战术、赛制、数据指标、训练体能与球迷文化,看不懂的词在这里查。", "#/terms", D.terms.length + " 个词条") +
       moduleCard("03", "学习路径", "入门、进阶、裁判向、教练战术向、球迷速查五条路线,读完自动打勾。", "#/paths", D.paths.length + " 条路径") +
       moduleCard("04", "测验中心", "题目绑定到具体知识点,答错给解析、自动进错题本,答对移出。", "#/quiz", D.questions.length + " 道题") +
-      moduleCard("05", "战术板", "四个阵型模板加两个教学场景,拖动圆点理解越位线与防线站位。", "#/tactics", "4 个阵型") +
+      moduleCard("05", "战术板", D.formations.length + " 个阵型模板、" + D.scenarios.length + " 个教学场景,配位置职责说明,拖动圆点理解越位线与防线站位。", "#/tactics", D.formations.length + " 个阵型") +
       moduleCard("06", "关于与来源", "内容原则、免责声明、纠错入口和更新日志。", "#/about", "必读") +
       "</section></div>";
   }
