@@ -91,6 +91,7 @@
     const summary = isRule ? item.def : item.one;
     const qn = questionsFor(item.id).length;
     const qs = qn ? qn + " 道随堂题" : isRule ? "暂无随堂题" : "术语卡";
+    const extra = item.training ? " · 训练 + 饮食" : "";
     const f = !isRule && item.group === "阵型模板" ? formationForTerm(item.id) : null;
     const thumb = f ? '<div class="kcard-thumb">' + formationThumb(f, false) + "</div>" : "";
     return (
@@ -100,7 +101,7 @@
       "<span>" + esc(item.cat) + "</span></div>" +
       "<h3>" + esc(item.title) + "</h3>" +
       "<p>" + esc(summary) + "</p>" +
-      '<div class="kcard-foot"><span>' + qs + "</span><span>→</span></div>" +
+      '<div class="kcard-foot"><span>' + qs + extra + "</span><span>→</span></div>" +
       "</a>"
     );
   }
@@ -363,6 +364,47 @@
     if (qs.length) mountQuiz(app.querySelector("#inline-quiz"), qs, {});
   }
 
+  /* ---------- 位置角色的训练方案与饮食建议 ---------- */
+
+  function trainingHtml(t) {
+    const tr = t.training;
+    if (!tr) return "";
+    const rows = tr.plan
+      .map(function (p) {
+        return (
+          '<li class="drill">' +
+          '<div class="drill-head">' +
+          '<span class="drill-part">' + esc(p.part) + "</span>" +
+          '<span class="drill-name">' + esc(p.name) + "</span>" +
+          '<span class="drill-dose">' + esc(p.dose) + "</span>" +
+          "</div>" +
+          '<p class="drill-note">' + esc(p.note) + "</p></li>"
+        );
+      })
+      .join("");
+    return (
+      '<section class="block"><h2>训练方案 · 这个位置练什么</h2>' +
+      '<p class="lead-p">' + esc(tr.focus) + "</p>" +
+      '<ul class="drill-list">' + rows + "</ul>" +
+      '<div class="panel panel--week"><p><strong>一周怎么排:</strong>' + esc(tr.week) + "</p></div></section>"
+    );
+  }
+
+  function dietHtmlOf(t) {
+    const d = t.training && t.training.diet;
+    if (!d) return "";
+    return (
+      '<section class="block"><h2>饮食建议 · 让练和吃对得上</h2>' +
+      '<div class="diet-grid">' +
+      '<div class="diet-card"><h3>日常怎么吃</h3><p>' + esc(d.base) + "</p></div>" +
+      '<div class="diet-card"><h3>比赛日时间线</h3><p>' + esc(d.match) + "</p></div>" +
+      "</div>" +
+      '<div class="panel panel--watch"><p><strong>这个位置最容易踩的坑:</strong>' + esc(d.key) + "</p></div>" +
+      '<p class="diet-tip">以上为面向业余球员的一般性参考,不构成医疗或营养处方。有基础疾病、处于伤停期,或需要体重管理,请咨询专业人士。</p>' +
+      "</section>"
+    );
+  }
+
   function renderTerm(id) {
     const t = pool[id];
     if (!t) return renderNotFound();
@@ -379,6 +421,8 @@
         esc(cf.title) + "</a>" +
         '<p class="confuse-text">' + esc(t.confuse[1]) + "</p></div></section>"
       : "";
+    const trainHtml = trainingHtml(t);
+    const dietHtml = dietHtmlOf(t);
     app.innerHTML =
       '<div class="wrap"><article class="detail">' +
       '<a class="back" href="#/terms">← 术语词典</a>' +
@@ -394,6 +438,8 @@
       '<section class="block"><h2>比赛场景</h2><div class="panel panel--scene"><p>' + esc(t.scene) + "</p></div></section>" +
       '<section class="block"><h2>常见误解</h2><div class="panel panel--warn"><p>' + esc(t.wrong) + "</p></div></section>" +
       confuseHtml +
+      trainHtml +
+      dietHtml +
       '<section class="block"><h2>关联' + (ruleLinks.length ? " · 含相关规则" : "") + "</h2>" + relatedLinks(t) + "</section>" +
       (qs.length ? '<section class="block"><h2>随堂小测 · ' + qs.length + " 题</h2><div id=\"inline-quiz\"></div></section>" : "") +
       "</article></div>";
@@ -1236,6 +1282,7 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-27 · 位置训练与饮食:" + D.terms.filter(function (t) { return t.training; }).length + " 个位置角色(门将、中卫、边后卫、边翼卫、边中卫、清道夫、后腰、前腰、边前卫、组织核心、边锋、中锋、伪九号、影子前锋)各补一组「训练方案」(5 项:技术 / 体能 / 对抗 / 阅读 / 恢复,含组次剂量与要点、一周安排)与「饮食建议」(日常、比赛日时间线、该位置最容易踩的坑)。列表卡片标注「训练 + 饮食」。</li>" +
       "<li>2026-11-27 · 结构重整:规则百科与术语词典改为「同类型集中」分组显示——规则按主题分为 " + CAT_ORDER_RULE.length + " 组,术语在 8 个分类下再分 " + GROUP_ORDER.length + " 个小组(阵型模板与战术概念分开)。阵型术语卡与阵型模板列表加入站位缩略图,另有 " + Object.keys(FIGURES).length + " 条术语配示意图。</li>" +
       "<li>2026-11-27 · 战术板增强:阵型选择改为带缩略图的卡片;拖动球员后自动识别并显示当前站位(如 3-3-4),并提示是否偏离模板;悬停球员圆点显示位置中文名与职责;球场背景增加后场/中场/前场与五通道的区域参照线。</li>" +
       "<li>2026-11-27 · 术语卡加深:" + D.terms.length + " 条术语各补「实战里怎么看」(场上的识别信号)与「最容易混淆」(与相邻术语的分界),术语卡正文体量提升约七成。</li>" +
