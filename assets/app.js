@@ -256,24 +256,38 @@
 
     const title = isRule ? "规则百科" : "术语词典";
     const sub = isRule
-      ? "共 " + D.rules.length + " 条,按比赛基础、越位、手球、犯规与纪律、定位球、裁判与 VAR 六组编排,同类集中。每条为一个独立知识点,附随堂小测;表述为原创改写,细节以 IFAB 最新版为准。"
-      : "共 " + D.terms.length + " 条,按看球、踢球、教球时会碰到的说法分组,阵型模板与战术概念分开列。" +
+      ? "共 " + D.rules.length + " 条,越位、手球、犯规、VAR 都有。每条先讲场上发生了什么,再说裁判凭什么这么判,末尾几道小题。"
+      : "共 " + D.terms.length + " 条,看球、踢球时听到的说法都在这儿。要查哪一条,直接点左边的类别;" +
         D.terms.filter(function (t) { return t.training; }).length +
         " 个位置角色另附训练方案与饮食建议。";
 
-    app.innerHTML =
-      '<div class="wrap"><div class="page-head"><h1>' + title + "</h1>" +
-      '<p class="page-sub">' + sub + "</p></div>" +
-      '<div class="filters">' +
-      '<div class="chips" id="cat-chips">' +
-      cats.map((c) => '<button class="chip' + (c === state.cat ? " is-on" : "") + '" data-cat="' + esc(c) + '">' + esc(c) + "</button>").join("") +
-      "</div>" +
-      '<input class="search" id="q-input" type="search" value="' + esc(state.q) + '" placeholder="搜索' + (isRule ? "规则" : "术语") + '…">' +
-      "</div>" +
-      '<div class="chips" style="margin-bottom:20px" id="lv-chips">' +
-      LV.map((x) => '<button class="chip' + (x[0] === state.level ? " is-on" : "") + '" data-lv="' + x[0] + '">' + x[1] + "</button>").join("") +
-      "</div>" +
-      '<div id="grid"></div></div>';
+    /* 术语页的类别是竖排的,右侧带条数;规则页横排,只放名字 */
+    const catChips = cats
+      .map(function (c) {
+        const cnt = c === "全部" ? source.length : source.filter(function (x) { return x.cat === c; }).length;
+        return '<button class="chip' + (c === state.cat ? " is-on" : "") + '" data-cat="' + esc(c) + '">' +
+          "<span>" + esc(c) + "</span>" + (isRule ? "" : '<span class="lex-n">' + cnt + "</span>") + "</button>";
+      })
+      .join("");
+    const lvChips = LV.map((x) => '<button class="chip' + (x[0] === state.level ? " is-on" : "") + '" data-lv="' + x[0] + '">' + x[1] + "</button>").join("");
+    const searchInput = '<input class="search" id="q-input" type="search" value="' + esc(state.q) + '" placeholder="搜索' + (isRule ? "规则" : "术语") + '…">';
+
+    /* 规则页:筛选横排在上方。术语页:类别与难度竖排在左,搜索与条目在右。 */
+    app.innerHTML = isRule
+      ? '<div class="wrap"><div class="page-head"><h1>' + title + "</h1>" +
+        '<p class="page-sub">' + sub + "</p></div>" +
+        '<div class="filters"><div class="chips" id="cat-chips">' + catChips + "</div>" + searchInput + "</div>" +
+        '<div class="chips" style="margin-bottom:20px" id="lv-chips">' + lvChips + "</div>" +
+        '<div id="grid"></div></div>'
+      : '<div class="wrap wrap--wide"><div class="page-head"><h1>' + title + "</h1>" +
+        '<p class="page-sub">' + sub + "</p></div>" +
+        '<div class="lex"><aside class="lex-side">' +
+        '<div class="lex-k">类别</div><div class="lex-cats" id="cat-chips">' + catChips + "</div>" +
+        '<div class="lex-k">难度</div><div class="lex-cats lex-cats--lv" id="lv-chips">' + lvChips + "</div>" +
+        "</aside>" +
+        '<div class="lex-main"><div class="lex-search">' + searchInput + "</div>" +
+        '<div id="grid"></div></div>' +
+        "</div></div>";
 
     const grid = app.querySelector("#grid");
 
@@ -450,7 +464,7 @@
     const qs = questionsFor(id);
     const cf = t.confuse && t.confuse[0] ? pool[t.confuse[0]] : null;
     const fig = figureForTerm(id);
-    const figTitle = formationForTerm(id) ? "站位形态" : "一眼看懂";
+    const figTitle = formationForTerm(id) ? "站位与攻防跑动" : "一眼看懂";
     const confuseHtml = cf
       ? '<section class="block"><h2>最容易混淆</h2><div class="confuse-row">' +
         '<a class="link-chip" href="#/' + (cf.kind === "rule" ? "rules/" : "terms/") + cf.id + '">' +
@@ -481,6 +495,7 @@
       "</article></div>";
 
     if (qs.length) mountQuiz(app.querySelector("#inline-quiz"), qs, {});
+    bindDemos();
   }
 
   function renderNotFound() {
@@ -495,7 +510,7 @@
     const seen = seenBook();
     app.innerHTML =
       '<div class="wrap"><div class="page-head"><h1>学习路径</h1>' +
-      '<p class="page-sub">五条路线,分别面向入门、进阶、裁判、教练与临场速查。读完一张卡片自动打勾,进度保存在本机浏览器。</p></div>' +
+      '<p class="page-sub">不知道从哪读起,就按路线走。五条路线各管一类人:刚入门的、想深入的、吹哨的、带队的、只想临场查一下的。读完一张自动打勾,进度存在本机浏览器。</p></div>' +
       D.paths
         .map((p) => {
           const done = p.steps.filter((s) => seen[s.id]).length;
@@ -531,7 +546,7 @@
     const wrong = wrongBook();
     app.innerHTML =
       '<div class="wrap"><div class="page-head"><h1>测验中心</h1>' +
-      '<p class="page-sub">题目对应到具体知识点。答错给解析并进错题本,答对一次移出。</p></div>' +
+      '<p class="page-sub">题都挂在具体知识点上,答错有解释,也会进错题本;答对一次就移出来。</p></div>' +
       '<div class="quiz-setup" id="scope">' +
       '<button class="chip is-on" data-scope="random">随机 10 题</button>' +
       '<button class="chip" data-scope="all">全部 ' + D.questions.length + " 题</button>" +
@@ -539,7 +554,13 @@
       '<button class="chip" data-scope="pro">只做进阶</button>' +
       '<button class="chip" data-scope="wrong">错题本(' + wrong.length + ")</button>" +
       "</div>" +
-      '<div id="quiz-stage"></div></div>';
+      '<div id="quiz-stage"></div>' +
+      '<section class="sim-entry">' +
+      '<div class="sim-entry-txt"><span class="sim-entry-k">串联题</span>' +
+      "<h2>比赛模拟 · " + esc(D.match.title) + "</h2>" +
+      "<p>一场球分九个瞬间,比分、士气、体能都跟着你的选择走。练的是临场反应,不是背定义。</p></div>" +
+      '<a class="btn btn--primary" href="#/match">开一场</a></section>' +
+      "</div>";
 
     const stage = app.querySelector("#quiz-stage");
     const chips = Array.from(app.querySelectorAll("#scope .chip"));
@@ -571,6 +592,184 @@
       a[j] = t;
     }
     return a;
+  }
+
+  /* ---------- 比赛模拟:一串连着的临场判断 ---------- */
+
+  let sim = null;
+
+  function newSim() {
+    return { i: 0, gf: 0, ga: 0, mood: 6, stam: 8, card: 0, picked: null, log: [] };
+  }
+
+  function simMeter(label, v) {
+    const n = Math.max(0, Math.min(10, v));
+    let cells = "";
+    for (let i = 0; i < 10; i++) cells += '<i class="' + (i < n ? "is-on" : "") + '"></i>';
+    return '<div class="meter"><span class="meter-k">' + label + '</span><span class="meter-bar">' + cells + "</span></div>";
+  }
+
+  function simEffText(eff) {
+    const out = [];
+    if (eff.gf) out.push("进球 +" + eff.gf);
+    if (eff.ga) out.push("失球 +" + eff.ga);
+    if (eff.mood) out.push("士气 " + (eff.mood > 0 ? "+" : "") + eff.mood);
+    if (eff.stam) out.push("体能 " + (eff.stam > 0 ? "+" : "") + eff.stam);
+    if (eff.card === 1) out.push("黄牌");
+    if (eff.card >= 2) out.push("红牌");
+    return out.join(" · ");
+  }
+
+  function renderMatch() {
+    const M = D.match;
+    if (!M || !M.events || !M.events.length) return renderNotFound();
+    sim = newSim();
+    app.innerHTML =
+      '<div class="wrap"><div class="page-head">' +
+      '<a class="back" href="#/quiz" style="margin-bottom:16px">← 测验中心</a>' +
+      "<h1>" + esc(M.title) + "</h1>" +
+      '<p class="page-sub">' + esc(M.sub) + "</p></div>" +
+      '<p class="board-note" style="margin-bottom:20px">' + esc(M.intro) + "</p>" +
+      '<div id="sim"></div></div>';
+    paintSim();
+  }
+
+  function paintSim() {
+    const M = D.match;
+    const box = document.getElementById("sim");
+    if (!box || !sim) return;
+    const total = M.events.length;
+    const done = sim.i >= total;
+    const ev = done ? null : M.events[sim.i];
+
+    let dots = "";
+    for (let i = 0; i < total; i++) {
+      dots += '<i class="' + (i < sim.i ? "is-done" : i === sim.i && !done ? "is-now" : "") + '"></i>';
+    }
+
+    const board =
+      '<div class="sim-bar">' +
+      '<div class="sim-score"><b>' + sim.gf + '</b><span class="sim-colon">:</span><b>' + sim.ga + "</b>" +
+      '<span class="sim-side">我方 · 对手</span></div>' +
+      '<div class="sim-clock">' + (done ? "全场结束" : ev.min) + "</div>" +
+      "</div>" +
+      '<div class="sim-meters">' + simMeter("士气", sim.mood) + simMeter("体能", sim.stam) +
+      (sim.card ? '<span class="sim-cards' + (sim.card >= 2 ? " is-red" : "") + '">' + (sim.card >= 2 ? "红牌" : "黄牌 ×" + sim.card) + "</span>" : "") +
+      "</div>" +
+      '<div class="sim-progress">' + dots + "</div>";
+
+    let body;
+    if (done) {
+      body = simFinish();
+    } else {
+      const picked = sim.picked;
+      const opts = ev.opts
+        .map(function (o, k) {
+          let cls = "sim-opt";
+          if (picked !== null) {
+            if (k === picked) cls += " is-pick";
+          }
+          return '<button class="' + cls + '" data-opt="' + k + '"' + (picked !== null ? " disabled" : "") + ">" +
+            '<span class="sim-opt-k">' + "ABCDEFG".charAt(k) + "</span><span>" + esc(o.k) + "</span></button>";
+        })
+        .join("");
+
+      let fb = "";
+      if (picked !== null) {
+        const o = ev.opts[picked];
+        fb = '<div class="sim-res">' +
+          "<p>" + esc(o.res) + "</p>" +
+          '<div class="sim-res-foot">' +
+          (o.eff && simEffText(o.eff) ? '<span class="sim-eff">' + esc(simEffText(o.eff)) + "</span>" : '<span class="sim-eff"></span>') +
+          '<span class="sim-res-links">' +
+          (o.kp && pool[o.kp] ? '<a class="link-chip" href="#/' + (pool[o.kp].kind === "rule" ? "rules/" : "terms/") + o.kp + '">回顾:' + esc(pool[o.kp].title) + "</a>" : "") +
+          '<button class="btn btn--primary" id="sim-next">' + (sim.i === total - 1 ? "看终场" : "继续") + "</button>" +
+          "</span></div></div>";
+      }
+
+      body = '<div class="sim-card">' +
+        '<div class="sim-card-top"><span class="sim-min">' + esc(ev.min) + '</span><span class="sim-evtag">' + esc(ev.tag) + "</span></div>" +
+        '<p class="sim-scene">' + esc(ev.scene) + "</p>" +
+        '<p class="sim-ask">' + esc(ev.ask) + "</p>" +
+        '<div class="sim-opts">' + opts + "</div>" + fb + "</div>";
+    }
+
+    box.innerHTML = board + body;
+
+    Array.prototype.forEach.call(box.querySelectorAll(".sim-opt"), function (btn) {
+      btn.addEventListener("click", function () {
+        if (sim.picked !== null) return;
+        const k = Number(btn.dataset.opt);
+        const o = ev.opts[k];
+        applyEff(o.eff || {});
+        sim.picked = k;
+        sim.log.push({ min: ev.min, k: o.k, good: !!o.good, kp: o.kp || "", tip: ev.tip || "" });
+        paintSim();
+      });
+    });
+
+    const next = box.querySelector("#sim-next");
+    if (next) {
+      next.addEventListener("click", function () {
+        sim.i++;
+        sim.picked = null;
+        paintSim();
+      });
+    }
+    const again = box.querySelector("#sim-again");
+    if (again) {
+      again.addEventListener("click", function () {
+        sim = newSim();
+        paintSim();
+      });
+    }
+  }
+
+  function applyEff(eff) {
+    if (eff.gf) sim.gf += eff.gf;
+    if (eff.ga) sim.ga += eff.ga;
+    if (eff.mood) sim.mood = Math.max(0, Math.min(10, sim.mood + eff.mood));
+    if (eff.stam) sim.stam = Math.max(0, Math.min(10, sim.stam + eff.stam));
+    if (eff.card) sim.card += eff.card;
+  }
+
+  function simFinish() {
+    const total = D.match.events.length;
+    const good = sim.log.filter(function (x) { return x.good; }).length;
+    const diff = sim.gf - sim.ga;
+    const result = diff > 0 ? "赢下这场" : diff === 0 ? "打成平局" : "输掉这场";
+
+    let verdict;
+    if (good >= Math.ceil(total * 0.75)) {
+      verdict = total + " 个瞬间里 " + good + " 个处理得当,基本没给对手送机会。比分之外,这场球的判断质量很高。";
+    } else if (good >= Math.ceil(total * 0.45)) {
+      verdict = good + " 个处理得当。有几处该慢半拍的地方你抢了,也有几处硬救了回来——这就是真实比赛的样子。";
+    } else {
+      verdict = "只有 " + good + " 个处理得当。比分是结果,值得看的其实是下面这几处判断。";
+    }
+
+    const rows = sim.log
+      .map(function (x) {
+        return '<li class="sim-log-item' + (x.good ? " is-good" : "") + '">' +
+          '<span class="sim-log-min">' + esc(x.min) + "</span>" +
+          '<span class="sim-log-k">' + esc(x.k) +
+          (!x.good && x.tip ? '<span class="sim-log-tip">更好:' + esc(x.tip) + "</span>" : "") +
+          "</span>" +
+          (x.kp && pool[x.kp] ? '<a class="sim-log-link" href="#/' + (pool[x.kp].kind === "rule" ? "rules/" : "terms/") + x.kp + '">回顾</a>' : "") +
+          "</li>";
+      })
+      .join("");
+
+    return '<div class="sim-end">' +
+      '<div class="sim-end-top"><span class="sim-end-res">' + result + "</span>" +
+      '<span class="sim-end-score">' + sim.gf + " : " + sim.ga + "</span></div>" +
+      '<p class="sim-verdict">' + verdict + "</p>" +
+      '<h3 class="sim-log-k-head">这一场你的 ' + total + " 个选择</h3>" +
+      '<ul class="sim-log">' + rows + "</ul>" +
+      '<div class="sim-end-foot">' +
+      '<button class="btn btn--primary" id="sim-again">再来一场</button>' +
+      '<a class="btn btn--ghost" href="#/quiz">去做普通题</a>' +
+      "</div></div>";
   }
 
   /* ---------- 示意图:全部用内联 SVG 生成,不引入任何图片资源 ---------- */
@@ -883,13 +1082,357 @@
 
   function figureForTerm(id) {
     const f = formationForTerm(id);
-    if (f) return '<div class="figure-box">' + formationThumb(f, true) +
-      '<p class="figure-cap">' + esc(f.name) + " · " + esc(f.desc) + "</p></div>";
+    /* 阵型:静态站位 + 攻防演示。阵型描述在「展开解释」里已经讲过,这里不再重复一遍 */
+    if (f) return '<div class="figure-box">' + formationDemo(f) + "</div>";
     const spec = FIGURES[id];
     if (!spec) return "";
     return '<div class="figure-box">' + figureSvg(spec) +
       '<p class="figure-cap">' + esc(spec.caption) + "</p></div>";
   }
+
+  /* ---------- 阵型攻防演示:点按钮在同一块球场上跑一段动画 ---------- */
+
+  /* 演示里对手的起始位置:一套 4-4-2,压过中线往我方球门打 */
+  const DEMO_OPP = [
+    { x: 84, y: 86 }, { x: 84, y: 62 }, { x: 84, y: 38 }, { x: 84, y: 14 },
+    { x: 75, y: 78 }, { x: 75, y: 56 }, { x: 75, y: 44 }, { x: 75, y: 22 },
+    { x: 66, y: 56 }, { x: 66, y: 44 }
+  ];
+
+  /* 每个阵型一段说明:动起来之后看什么 */
+  const DEMO_NOTE = {
+    "f-442": {
+      atk: "两名前锋一前一后拉开层次,边前卫下底,中场两人轮流前顶。推进靠两条线的整体平移,不靠个人突破。",
+      def: "两条四人线平行后撤,前锋只封中路出球,边路故意放给对手传中。"
+    },
+    "f-433": {
+      atk: "单后腰留在中路做支点,两名中场前插肋部,边锋拉到底线附近,中锋压住两名中卫。",
+      def: "前场三人先封中路,中场三人回收成一条线,边后卫内收保护禁区。"
+    },
+    "f-4231": {
+      atk: "双后腰一攻一守,前腰在中锋身后接球,两名边锋内切射门。推进从中路渗透开始。",
+      def: "双后腰守住禁区弧顶,前腰回撤成第三层,边锋一路回追到边后卫身前。"
+    },
+    "f-352": {
+      atk: "两名翼卫一路压到对方底线,三名中场形成三角,两名前锋一人回撤一人插身后。",
+      def: "翼卫退回成五后卫,三名中场收窄保护禁区弧顶。"
+    },
+    "f-4141": {
+      atk: "单后腰留下保护,四名中场整体推过中线,单前锋回撤做球再反插。",
+      def: "四名中场退成一条线,单前锋去封对方后腰,整个阵型压成两条紧凑的线。"
+    },
+    "f-442d": {
+      atk: "前腰在两名前锋之间拿球,两名边中场拉开宽度,后腰单独留在后面保护。",
+      def: "菱形中场容易被边路绕过:退防时前腰回到中路,两名边中场收到禁区两侧。"
+    },
+    "f-343": {
+      atk: "两名边锋压住对方边后卫,翼卫从身后套上形成边路二打一,三名前锋全部内收。",
+      def: "两名边锋回撤成五中场,三中卫拉开覆盖整个禁区宽度。"
+    },
+    "f-532": {
+      atk: "两名翼卫前插提供宽度,两名前锋一个做球一个插身后,中场只留一人拖后。",
+      def: "五后卫保持横向紧凑,三名中场封住禁区弧顶,主动放弃边路传中。"
+    }
+  };
+
+  function demoBallAt(p) {
+    return { x: Math.min(97, p.x + 4), y: Math.min(97, p.y + 5) };
+  }
+
+  /* 退防的终点:把 10 名非门将按原有前后层次吸附到几条竖线上,
+   * 这样后卫线与中场线不会挤在一起,球场上能看出「两条线」。 */
+  function demoSnap(players, gk) {
+    const out = players.map(function (p) { return { x: p.x, y: p.y }; });
+    const idxs = players.map(function (p, i) { return i; }).filter(function (i) { return i !== gk; });
+    if (!idxs.length) return out;
+    const sorted = idxs.slice().sort(function (a, b) { return players[a].x - players[b].x; });
+    const lines = [];
+    let cur = [sorted[0]];
+    for (let i = 1; i < sorted.length; i++) {
+      if (players[sorted[i]].x - players[sorted[i - 1]].x > 8) {
+        lines.push(cur);
+        cur = [];
+      }
+      cur.push(sorted[i]);
+    }
+    lines.push(cur);
+    const targets = [19, 32, 45, 58];
+    lines.forEach(function (line, li) {
+      const tx = targets[Math.min(li, targets.length - 1)];
+      line.forEach(function (k) {
+        out[k].x = tx;
+        out[k].y = 50 + (players[k].y - 50) * 0.84;
+      });
+    });
+    return out;
+  }
+
+  function demoLerp(from, to, t) {
+    return from.map(function (p, i) {
+      return { x: p.x + (to[i].x - p.x) * t, y: p.y + (to[i].y - p.y) * t };
+    });
+  }
+
+  /* 生成动画帧:每帧是一整套 11 个坐标 + 球的位置 + 一句说明。
+   * 起点全部来自阵型模板,所以每个阵型的动作路线都不一样。 */
+  function demoFrames(f, mode) {
+    const slots = f.slots;
+    const gk = slots.findIndex(function (s) { return s.pos === "GK"; });
+    const idxs = slots.map(function (s, i) { return i; }).filter(function (i) { return i !== gk; });
+    const byX = idxs.slice().sort(function (a, b) { return slots[a].x - slots[b].x; });
+    const base = slots.map(function (s) { return { x: s.x, y: s.y }; });
+    const baseOpp = DEMO_OPP.map(function (p) { return { x: p.x, y: p.y }; });
+    const frames = [];
+
+    function push(pos, opp, ball, text, dur) {
+      frames.push({ pos: pos, opp: opp, ball: ball, text: text, dur: dur || 0 });
+    }
+    function clamp(p) {
+      return { x: Math.max(3, Math.min(96, p.x)), y: Math.max(5, Math.min(95, p.y)) };
+    }
+
+    if (mode === "atk") {
+      const start = base.map(function (p) { return { x: p.x, y: p.y }; });
+      push(start, baseOpp, demoBallAt(slots[byX[0]]), "站位 · 后场控球", 0);
+
+      /* 一、后场出球:后卫线拉开宽度,球交给中场 */
+      const p1 = base.map(function (p) { return { x: p.x, y: p.y }; });
+      byX.slice(0, 4).forEach(function (k) {
+        p1[k].x += 4;
+        p1[k].y = 50 + (p1[k].y - 50) * 1.08;
+      });
+      const mid = byX[Math.min(4, byX.length - 1)];
+      push(p1.map(clamp), baseOpp, demoBallAt(p1[mid]), "后场出球 · 后卫拉开", 1200);
+
+      /* 二、中场推进:中场往前顶,后卫线只跟半步,不留身后空当 */
+      const p2 = p1.map(function (p, i) {
+        if (i === gk) return { x: p.x, y: p.y };
+        if (p.x >= 58) return { x: p.x + (100 - p.x) * 0.18, y: p.y };
+        if (p.x >= 30) return { x: p.x + (100 - p.x) * 0.14, y: p.y };
+        return { x: p.x + 2, y: p.y };
+      });
+      push(p2.map(clamp), baseOpp, demoBallAt(p2[mid]), "中场推进 · 中场线前顶", 1200);
+
+      /* 三、边路拉开:边路球员向外拉,球转移到弱侧 */
+      const wide = idxs.filter(function (k) { return Math.abs(slots[k].y - 50) > 26; });
+      const p3 = p2.map(function (p) { return { x: p.x, y: p.y }; });
+      wide.forEach(function (k) {
+        p3[k].x += (100 - p3[k].x) * 0.1;
+        p3[k].y = 50 + (p3[k].y - 50) * 1.07;
+      });
+      const target = wide.length ? wide.sort(function (a, b) { return p3[b].x - p3[a].x; })[0] : byX[byX.length - 1];
+      push(p3.map(clamp), baseOpp, demoBallAt(p3[target]), "边路拉开 · 球转移到弱侧", 1300);
+
+      /* 四、禁区终结:锋线插进禁区,中场跟到弧顶,后卫线不再跟 */
+      const p4 = p3.map(function (p, i) {
+        if (i === gk) return { x: p.x, y: p.y };
+        if (p.x > 56) {
+          return { x: p.x + (100 - p.x) * 0.5, y: 50 + (p.y - 50) * 0.72 };
+        }
+        if (p.x >= 40) return { x: p.x + 5, y: p.y };
+        return { x: p.x, y: p.y };
+      });
+      const fin = idxs.slice().sort(function (a, b) { return p4[b].x - p4[a].x; })[0];
+      push(p4.map(clamp), baseOpp, demoBallAt(p4[fin]), "禁区终结 · 抢前点", 1300);
+      return frames;
+    }
+
+    /* 防守:对手从右向左推进,我方逐步回收 */
+    push(base, baseOpp, { x: 70, y: 46 }, "站位 · 对手控球", 0);
+
+    const ball0 = { x: 70, y: 46 };
+    const near = idxs
+      .slice()
+      .sort(function (a, b) {
+        const da = Math.pow(slots[a].x - ball0.x, 2) + Math.pow(slots[a].y - ball0.y, 2);
+        const db = Math.pow(slots[b].x - ball0.x, 2) + Math.pow(slots[b].y - ball0.y, 2);
+        return da - db;
+      })
+      .slice(0, 3);
+    const p1 = base.map(function (p) { return { x: p.x, y: p.y }; });
+    near.forEach(function (k) {
+      p1[k].x += 6;
+      p1[k].y += (ball0.y - p1[k].y) * 0.25;
+    });
+    const opp1 = baseOpp.map(function (p) { return { x: p.x - 1, y: p.y }; });
+    push(p1.map(clamp), opp1, { x: 66, y: 48 }, "就地延缓 · 最近的三人上抢", 1100);
+
+    const packed = demoSnap(base, gk);
+    const p2 = demoLerp(p1, packed, 0.55);
+    const opp2 = opp1.map(function (p) { return { x: p.x - 6, y: p.y }; });
+    push(p2.map(clamp), opp2, { x: 58, y: 52 }, "全队回收 · 两层一起退", 1200);
+
+    const p3 = packed.map(function (p) { return { x: p.x, y: p.y }; });
+    const opp3 = opp2.map(function (p) { return { x: p.x - 5, y: p.y }; });
+    push(p3.map(clamp), opp3, { x: 52, y: 56 }, "落位成型 · 中路不留缝", 1200);
+    return frames;
+  }
+
+  function formationDemo(f) {
+    const gk = f.slots.findIndex(function (s) { return s.pos === "GK"; });
+    const deepest = f.slots
+      .map(function (s, i) { return { s: s, i: i }; })
+      .filter(function (o) { return o.i !== gk; })
+      .sort(function (a, b) { return a.s.x - b.s.x; })[0];
+    const ball0 = deepest ? demoBallAt(deepest.s) : { x: 20, y: 50 };
+
+    const dots = f.slots
+      .map(function (s, i) {
+        return '<g class="dd" data-i="' + i + '" transform="translate(' + n(figX(s.x)) + "," + n(figY(s.y)) + ')">' +
+          '<circle r="6.6" fill="var(--home)" fill-opacity="0.92" />' +
+          '<text y="0.4" text-anchor="middle" dominant-baseline="central" font-size="6.2" font-weight="700" fill="#fff">' +
+          esc((s.pos || "").slice(0, 3)) + "</text></g>";
+      })
+      .join("");
+
+    const opp = DEMO_OPP.map(function (p) {
+      return '<g class="dd" transform="translate(' + n(figX(p.x)) + "," + n(figY(p.y)) + ')">' +
+        '<circle r="6" fill="var(--away)" fill-opacity="0.85" /></g>';
+    }).join("");
+
+    return (
+      '<div class="demo" data-f="' + f.id + '">' +
+      '<svg class="figure demo-svg" viewBox="0 0 ' + FIG_W + " " + FIG_H + '" role="img" aria-label="' + esc(f.name) + ' 进攻与防守跑位演示">' +
+      figPitchBase() +
+      '<g class="demo-opp" style="display:none">' + opp + "</g>" +
+      '<g class="demo-dots">' + dots + "</g>" +
+      '<circle class="demo-ball" r="3.6" fill="#fff" stroke="var(--ink)" stroke-width="1.1" cx="' + n(figX(ball0.x)) + '" cy="' + n(figY(ball0.y)) + '" />' +
+      "</svg>" +
+      '<div class="demo-bar">' +
+      '<button class="chip" data-mode="atk">进攻模拟</button>' +
+      '<button class="chip" data-mode="def">防守模拟</button>' +
+      '<span class="demo-state">站位</span>' +
+      "</div>" +
+      '<p class="demo-note">点按钮,看这套阵型怎么往前推、怎么往回收</p>' +
+      "</div>"
+    );
+  }
+
+  /* 动画状态:同一时间只跑一个,离开页面就停。
+   * 用 setTimeout 而不是 requestAnimationFrame:后台标签页、无头环境里 rAF 可能不产帧,
+   * 这里只是插值几个点,16ms 的定时器足够,而且行为可预期。 */
+  let demoTimer = 0;
+
+  function stopDemo() {
+    if (demoTimer) clearTimeout(demoTimer);
+    demoTimer = 0;
+  }
+
+  function bindDemos() {
+    Array.prototype.forEach.call(document.querySelectorAll(".demo"), function (root) {
+      const f = D.formations.find(function (x) { return x.id === root.dataset.f; });
+      if (!f) return;
+      Array.prototype.forEach.call(root.querySelectorAll("[data-mode]"), function (btn) {
+        btn.addEventListener("click", function () {
+          Array.prototype.forEach.call(root.querySelectorAll("[data-mode]"), function (b) {
+            b.classList.remove("is-on");
+          });
+          btn.classList.add("is-on");
+          playDemo(root, f, btn.dataset.mode);
+        });
+      });
+    });
+  }
+
+  function playDemo(root, f, mode) {
+    stopDemo();
+    const svg = root.querySelector(".demo-svg");
+    const stateEl = root.querySelector(".demo-state");
+    const noteEl = root.querySelector(".demo-note");
+    const ballEl = root.querySelector(".demo-ball");
+    if (!svg || !stateEl || !ballEl) return;
+
+    const oppG = svg.querySelector(".demo-opp");
+    if (oppG) oppG.style.display = mode === "def" ? "" : "none";
+    const note = DEMO_NOTE[f.id] && DEMO_NOTE[f.id][mode];
+    if (note && noteEl) noteEl.textContent = (mode === "atk" ? "进攻时:" : "防守时:") + note;
+
+    const frames = demoFrames(f, mode);
+    const dots = Array.prototype.slice.call(svg.querySelectorAll(".demo-dots .dd"));
+    const oppDots = Array.prototype.slice.call(svg.querySelectorAll(".demo-opp .dd"));
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /* 起点固定回模板站位,保证每次点都是从「阵型原样」开始 */
+    const startPos = f.slots.map(function (s) { return { x: s.x, y: s.y }; });
+    const startOpp = DEMO_OPP.map(function (p) { return { x: p.x, y: p.y }; });
+    const gk = f.slots.findIndex(function (s) { return s.pos === "GK"; });
+    const deepest = f.slots
+      .map(function (s, i) { return { s: s, i: i }; })
+      .filter(function (o) { return o.i !== gk; })
+      .sort(function (a, b) { return a.s.x - b.s.x; })[0];
+    const startBall = deepest ? demoBallAt(deepest.s) : { x: 20, y: 50 };
+
+    let cur = startPos;
+    let curOpp = startOpp;
+    let curBall = startBall;
+
+    function apply() {
+      dots.forEach(function (g, k) {
+        g.setAttribute("transform", "translate(" + n(figX(cur[k].x)) + "," + n(figY(cur[k].y)) + ")");
+      });
+      oppDots.forEach(function (g, k) {
+        if (!curOpp[k]) return;
+        g.setAttribute("transform", "translate(" + n(figX(curOpp[k].x)) + "," + n(figY(curOpp[k].y)) + ")");
+      });
+      ballEl.setAttribute("cx", n(figX(curBall.x)));
+      ballEl.setAttribute("cy", n(figY(curBall.y)));
+    }
+
+    /* 起点立即生效:上一次动画停在半路,这里直接归位 */
+    apply();
+
+    const total = frames.length;
+    let idx = 0;
+    let t0 = 0;
+    let painted = -1;
+
+    function ease(t) {
+      return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    }
+
+    function tick() {
+      const now = performance.now();
+      if (!t0) t0 = now;
+      const fr = frames[idx];
+      const prev = idx === 0
+        ? { pos: startPos, opp: startOpp, ball: startBall }
+        : frames[idx - 1];
+      if (painted !== idx) {
+        painted = idx;
+        stateEl.textContent = fr.text;
+      }
+      const dur = reduce ? 0 : fr.dur;
+      const t = dur ? Math.min(1, (now - t0) / dur) : 1;
+      const e = ease(t);
+      cur = fr.pos.map(function (p, k) {
+        const q = prev.pos[k];
+        return { x: q.x + (p.x - q.x) * e, y: q.y + (p.y - q.y) * e };
+      });
+      curOpp = fr.opp.map(function (p, k) {
+        const q = prev.opp[k] || p;
+        return { x: q.x + (p.x - q.x) * e, y: q.y + (p.y - q.y) * e };
+      });
+      curBall = {
+        x: prev.ball.x + (fr.ball.x - prev.ball.x) * e,
+        y: prev.ball.y + (fr.ball.y - prev.ball.y) * e
+      };
+      apply();
+
+      if (t >= 1) {
+        if (idx === total - 1) {
+          stateEl.textContent = fr.text + " · 演示结束";
+          demoTimer = 0;
+          return;
+        }
+        idx++;
+        t0 = now;
+      }
+      demoTimer = setTimeout(tick, 16);
+    }
+
+    demoTimer = setTimeout(tick, 16);
+  }
+
 
   /* ---------- 战术板 ---------- */
 
@@ -1089,7 +1632,7 @@
 
     app.innerHTML =
       '<div class="wrap"><div class="page-head"><h1>战术板</h1>' +
-      '<p class="page-sub">把阵型模板展开成 11 个可移动的站位点,对照阵型轮廓与位置职责。</p>' +
+      '<p class="page-sub">一个球场、十一个圆点,随便拖。阵型名字跟着站位走,位置名和球员名都能改,改完自己留着,下次打开还在。</p>' +
       '<div class="intro-bar" id="intro-bar">' +
       '<span class="intro-k">说明</span>' +
       INTRO_ITEMS.map(function (it, i) {
@@ -1690,7 +2233,7 @@
   function renderAbout() {
     app.innerHTML =
       '<div class="wrap"><div class="page-head"><h1>关于本站</h1>' +
-      '<p class="page-sub">自学足球规则与战术用的静态站。内容原创整理,免费阅读。</p></div>' +
+      '<p class="page-sub">这个站为什么写、内容打哪儿来、写错了去哪儿说。</p></div>' +
       '<div class="prose">' +
       "<h2>内容原则</h2><ul>" +
       "<li>规则条文用水自己的语言重新表述,不整段复制官方原文。</li>" +
@@ -1706,6 +2249,9 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-28 · 比赛模拟(串联题):测验中心新增「九十分钟」,一场球分九个瞬间——开局逼抢、手球争议、越位、角球防守、补时任意球、体能下降、破坏单刀、点球、收尾。每题三个选择,各自改写比分、士气、体能与吃牌;终场给结果、纠正建议与逐条复盘,复盘里可跳到对应知识点。练的是临场判断,不是背定义。</li>" +
+      "<li>2026-11-28 · 阵型攻防演示:8 个阵型术语(4-4-2、4-3-3、4-2-3-1、3-5-2、4-1-4-1、4-4-2 菱形、3-4-3、5-3-2)的站位图下方各加「进攻模拟 / 防守模拟」两个按钮,点击在同块球场上跑一段动画:进攻分后场出球、中场前顶、边路拉开、禁区终结四拍;防守分就地延缓、全队回收、落位成型三拍,并画出对手的站位。动画按阵型模板的实际坐标推演,每个阵型的路线不同。</li>" +
+      "<li>2026-11-28 · 术语词典改双栏:类别与难度竖排在左,搜索框与条目在右,类别旁标出条数;窄屏自动回到横向筛选。各模块简介改成更短的口语说法,去掉书面腔。</li>" +
       "<li>2026-11-28 · 题库扩充:新增 79 道题,题量由 143 增至 222,103 个知识点全部至少有 2 题。新题以场景判断为主——给出具体的比赛情形,要求选出正确处理方式,与原有偏定义的题目形成互补。覆盖技术动作、位置角色、阵型、战术、判罚、比赛组织、数据与体能、球迷文化各类。</li>" +
       "<li>2026-11-28 · 战术板球员图标放大:圆点直径由 30 增至 38(按球场坐标计),内部位置缩写与圆点下的自定义名字同步放大,选中虚线环相应外扩;拖动与悬停的判定范围随之变大,手机上更容易点中。</li>" +
       "<li>2026-11-27 · 战术板说明改为折叠:原先占据页面上方的七条说明收成一行可点的小标签,点击才展开该条全文,再点同一个标签收起,同一时间只展开一条。默认全部收起,把版面留给阵型模板与球场。</li>" +
@@ -1827,14 +2373,13 @@
   function renderHome() {
     const seen = seenBook();
     const doneCount = Object.keys(seen).length;
-    const trainedN = D.terms.filter(function (t) { return t.training; }).length;
     app.innerHTML =
       '<div class="wrap">' +
       '<section class="hero">' +
       '<div class="hero-copy">' +
       '<p class="eyebrow">原创足球规则与术语学习站</p>' +
       "<h1>条文很短,球场很长。</h1>" +
-      '<p class="hero-sub">每一条都从比赛里的具体情形讲起:当时发生了什么,裁判依据哪一条。可以顺着读,也可以只查一条;看完有题,站位与阵型能在战术板上拖开看。</p>' +
+      '<p class="hero-sub">一条规则配一个场面:场上发生了什么,裁判凭什么这么判。顺读、单查都行;看完有题,阵型还能在战术板上拖开看。</p>' +
       "</div>" +
       '<aside class="daily" id="daily" aria-label="每日一题"></aside>' +
       "</section>" +
@@ -1845,12 +2390,12 @@
       '<div class="stat"><b>' + doneCount + "</b><span>你已读过的卡片</span></div>" +
       "</section>" +
       '<section class="modules">' +
-      moduleCard("01", "规则百科", "越位、手球、犯规与红黄牌、VAR。每条给出判罚条件、例外与常见误判,末尾附随堂题。", "#/rules", D.rules.length + " 张卡片") +
-      moduleCard("02", "术语词典", "技术动作、位置角色、阵型战术、裁判判罚、比赛组织、数据与体能、球迷文化。" + trainedN + " 个位置角色另附训练方案与饮食建议。", "#/terms", D.terms.length + " 个词条") +
-      moduleCard("03", "学习路径", "入门、进阶、裁判、教练、速查五条路线。读完一张卡片自动打勾,进度存在本机浏览器。", "#/paths", D.paths.length + " 条路径") +
-      moduleCard("04", "测验中心", "题目对应到具体知识点。答错给解析并进错题本,答对一次移出。", "#/quiz", D.questions.length + " 道题") +
-      moduleCard("05", "战术板", D.formations.length + " 个阵型模板、" + D.scenarios.length + " 个教学场景、19 个位置图示。拖动圆点改站位,阵型名称随站位更新;位置名与球员名都可以改。", "#/tactics", D.formations.length + " 个阵型") +
-      moduleCard("06", "关于与来源", "内容原则、免责声明、纠错入口与更新日志。", "#/about", "必读") +
+      moduleCard("01", "规则百科", "越位、手球、犯规、红黄牌、VAR。先看场面,再看判罚依据,末尾几道题。", "#/rules", D.rules.length + " 张卡片") +
+      moduleCard("02", "术语词典", "看球、踢球时听到的说法都在这。19 个位置另附训练方案和饮食建议。", "#/terms", D.terms.length + " 个词条") +
+      moduleCard("03", "学习路径", "五条路线,从入门到临场速查。读完一张自己打勾。", "#/paths", D.paths.length + " 条路径") +
+      moduleCard("04", "测验中心", "题对着知识点出,答错有解释,还会进错题本。也能玩一局比赛模拟。", "#/quiz", D.questions.length + " 道题") +
+      moduleCard("05", "战术板", D.formations.length + " 个阵型、" + D.scenarios.length + " 个教学场景。圆点随便拖,位置名和球员名都能改。", "#/tactics", D.formations.length + " 个阵型") +
+      moduleCard("06", "关于与来源", "内容哪来的、有哪些免责、写错了去哪儿说。", "#/about", "必读") +
       "</section></div>";
 
     paintDaily();
@@ -1884,6 +2429,7 @@
   }
 
   function render() {
+    stopDemo();
     const { seg } = parseHash();
     const head = seg[0] || "";
     const id = seg[1];
@@ -1895,6 +2441,7 @@
     else if (head === "terms" && id) renderTerm(id);
     else if (head === "paths") renderPaths();
     else if (head === "quiz") renderQuizHome();
+    else if (head === "match") renderMatch();
     else if (head === "tactics") renderTactics();
     else if (head === "about") renderAbout();
     else renderNotFound();
@@ -1904,9 +2451,11 @@
   }
 
   function paintNav(head) {
+    /* 比赛模拟从测验中心进,导航仍高亮「测验」 */
+    const key = head === "match" ? "quiz" : head;
     document.querySelectorAll(".nav a").forEach((a) => {
       const target = a.getAttribute("href").replace("#/", "");
-      a.classList.toggle("is-active", target === head);
+      a.classList.toggle("is-active", target === key);
     });
   }
 
