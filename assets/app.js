@@ -558,7 +558,7 @@
       '<section class="sim-entry">' +
       '<div class="sim-entry-txt"><span class="sim-entry-k">串联题</span>' +
       "<h2>比赛模拟 · " + esc(D.match.title) + "</h2>" +
-      "<p>一场球九个瞬间,每局从二十多个局面里随机抽。比分、士气、体能都跟着你的选择走,练的是临场反应。</p></div>" +
+      "<p>一场球九个瞬间,每局从五十个局面里随机抽。比分、士气、体能都跟着你的选择走,练的是临场反应。</p></div>" +
       '<a class="btn btn--primary" href="#/match">开一场</a></section>' +
       "</div>";
 
@@ -604,38 +604,62 @@
     return m ? Number(m[0]) : 50;
   }
 
-  /* 一局抽 9 个瞬间,按比赛进程分三段各抽几个:
-     纯随机很容易抽成九件都挤在中场,分段之后每场都有开局、中段和收尾。
-     选项顺序也一起打乱——同一个局面连玩两把,正确答案不该总落在同一个字母上。 */
-  function pickMatchEvents() {
-    const all = D.match.events.slice();
-    const bands = [
-      { pool: all.filter(function (e) { return minNum(e) <= 45; }), n: 4 },
-      { pool: all.filter(function (e) { return minNum(e) > 45 && minNum(e) <= 70; }), n: 3 },
-      { pool: all.filter(function (e) { return minNum(e) > 70; }), n: 2 }
-    ];
-    const picked = [];
-    bands.forEach(function (b) {
-      shuffle(b.pool).slice(0, b.n).forEach(function (e) { picked.push(e); });
+  /* 事件的条件:满足才进入候选池。这是「分支」的开关——
+     红牌之后才会出现「十个人怎么踢」,落后两球才会出现「要不要全线压上」。 */
+  function needOk(need, s) {
+    if (!need) return true;
+    if (need.card != null && s.card < need.card) return false;
+    if (need.behind != null && s.ga - s.gf < need.behind) return false;
+    if (need.lead != null && s.gf - s.ga < need.lead) return false;
+    if (need.stamMax != null && s.stam > need.stamMax) return false;
+    if (need.moodMax != null && s.mood > need.moodMax) return false;
+    return true;
+  }
+
+  /* 一局九个瞬间,对应九个大致的时间点。
+     每题现抽现出,而不是开局一次性抽完:这样「红牌后」「落后两球后」这类事件
+     才能根据此刻的比分和体能决定出不出现。 */
+  const SIM_SLOTS = [5, 13, 21, 30, 39, 48, 58, 69, 81];
+
+  function drawEvent(s) {
+    const last = s.events.length ? s.events[s.events.length - 1].ref : null;
+    const lastMin = last ? minNum(last) : 0;
+    const target = SIM_SLOTS[Math.min(s.events.length, SIM_SLOTS.length - 1)];
+    const used = s.events.map(function (e) { return e.ref.min; });
+    const pool = D.match.events.filter(function (e) {
+      return used.indexOf(e.min) < 0 && needOk(e.need, s);
     });
-    /* 某一档不够就在剩下的里补足,总数始终是 9 */
-    if (picked.length < 9) {
-      shuffle(all.filter(function (e) { return picked.indexOf(e) < 0; }))
-        .slice(0, 9 - picked.length)
-        .forEach(function (e) { picked.push(e); });
+    if (!pool.length) return null;
+
+    function dist(e) {
+      const d = Math.abs(minNum(e) - target);
+      /* 带条件的题是「刚发生的事」的后续,给它一点距离折扣,
+         否则红牌来得晚一点,「十个人怎么踢」就永远排不上号 */
+      return e.need ? d - 9 : d;
     }
-    return picked
-      .sort(function (a, b) { return minNum(a) - minNum(b); })
-      .map(function (e) {
-        return {
-          ref: e,
-          opts: shuffle(e.opts.map(function (o, i) { return { o: o, i: i }; }))
-        };
-      });
+
+    /* 先保证时间往前走,实在没有再用全部候选 */
+    const later = pool.filter(function (e) { return minNum(e) >= lastMin; });
+    const list = (later.length ? later : pool).slice().sort(function (a, b) {
+      return dist(a) - dist(b);
+    });
+    /* 在最近的四个里随机取一个,免得每局都沿着同一条线走;
+       如果带条件的题排到了第一,大概率就出它 */
+    const top = list.slice(0, 4);
+    let ref;
+    if (top.length && top[0].need && Math.random() < 0.8) ref = top[0];
+    else ref = top[Math.floor(Math.random() * top.length)];
+    return {
+      ref: ref,
+      opts: shuffle(ref.opts.map(function (o, i) { return { o: o, i: i }; }))
+    };
   }
 
   function newSim() {
-    return { events: pickMatchEvents(), i: 0, gf: 0, ga: 0, mood: 6, stam: 8, card: 0, picked: null, log: [] };
+    const s = { events: [], i: 0, gf: 0, ga: 0, mood: 6, stam: 8, card: 0, picked: null, log: [] };
+    const first = drawEvent(s);
+    if (first) s.events.push(first);
+    return s;
   }
 
   function simMeter(label, v) {
@@ -673,9 +697,9 @@
   function paintSim() {
     const box = document.getElementById("sim");
     if (!box || !sim) return;
-    const total = sim.events.length;
-    const done = sim.i >= total;
-    const cur = done ? null : sim.events[sim.i];
+    const total = SIM_SLOTS.length;
+    const cur = sim.events[sim.i] || null;
+    const done = !cur;
     const ev = cur ? cur.ref : null;
 
     let dots = "";
@@ -719,7 +743,7 @@
           (o.eff && simEffText(o.eff) ? '<span class="sim-eff">' + esc(simEffText(o.eff)) + "</span>" : '<span class="sim-eff"></span>') +
           '<span class="sim-res-links">' +
           (o.kp && pool[o.kp] ? '<a class="link-chip" href="#/' + (pool[o.kp].kind === "rule" ? "rules/" : "terms/") + o.kp + '">回顾:' + esc(pool[o.kp].title) + "</a>" : "") +
-          '<button class="btn btn--primary" id="sim-next">' + (sim.i === total - 1 ? "看终场" : "继续") + "</button>" +
+          '<button class="btn btn--primary" id="sim-next">' + (sim.i >= total - 1 ? "看终场" : "继续") + "</button>" +
           "</span></div></div>";
       }
 
@@ -749,6 +773,11 @@
       next.addEventListener("click", function () {
         sim.i++;
         sim.picked = null;
+        /* 下一题现抽:此刻的比分、体能、红黄牌都会影响能抽到什么 */
+        if (sim.i < SIM_SLOTS.length && !sim.events[sim.i]) {
+          const nx = drawEvent(sim);
+          if (nx) sim.events.push(nx);
+        }
         paintSim();
       });
     }
@@ -770,7 +799,7 @@
   }
 
   function simFinish() {
-    const total = sim.events.length;
+    const total = sim.log.length || 1;
     const good = sim.log.filter(function (x) { return x.good; }).length;
     const diff = sim.gf - sim.ga;
     const result = diff > 0 ? "赢下这场" : diff === 0 ? "打成平局" : "输掉这场";
