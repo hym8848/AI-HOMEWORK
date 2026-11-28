@@ -29,6 +29,9 @@
   };
 
   const KEY_WRONG = "fb.wrong";
+  /* 错题元信息:每题错过几次、最后一次是什么时候,用来排序与提示。
+     与 id 列表分开存,早期只存 id 的旧数据照样能读。 */
+  const KEY_WRONG_META = "fb.wrong.meta";
   const KEY_SEEN = "fb.seen";
   /* 战术板:当前状态随改随存,切换模块再回来仍是上次的样子 */
   const KEY_BOARD = "fb.board";
@@ -39,19 +42,52 @@
    * 这样从「阵型与战术」分组点进去再返回,不会掉回「全部」。 */
   let listReturn = null;
 
-  const wrongBook = () => store.get(KEY_WRONG, []);
+  /* 错题本只从这里读写。列表存 id(兼容早期版本里存成对象的数据),次数与时间另存一份 */
+  function wrongBook() {
+    const raw = store.get(KEY_WRONG, []);
+    return (Array.isArray(raw) ? raw : [])
+      .map(function (x) { return typeof x === "string" ? x : x && x.id; })
+      .filter(function (x) { return typeof x === "string" && x.length > 0; });
+  }
+
+  function wrongMeta() {
+    const m = store.get(KEY_WRONG_META, {});
+    return m && typeof m === "object" ? m : {};
+  }
+
+  /* 页面上所有「错题本 N」都从 DOM 里刷:不让每个模块自己留快照,
+     否则做完题回到测验页,chip 上还是进来时那个数字。 */
+  function paintWrongCount() {
+    const n = wrongBook().length;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-wrong-n]"), function (el) {
+      el.textContent = n;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-wrong-act]"), function (el) {
+      el.textContent = n ? "错题本 · " + n + " 题" : "先做十道题";
+    });
+  }
+
   const seenBook = () => store.get(KEY_SEEN, {});
 
   function markWrong(id) {
     const list = wrongBook();
-    if (!list.includes(id)) {
-      list.push(id);
-      store.set(KEY_WRONG, list);
-    }
+    const meta = wrongMeta();
+    const cur = meta[id] || { n: 0, t: 0 };
+    meta[id] = { n: (Number(cur.n) || 0) + 1, t: Date.now() };
+    if (list.indexOf(id) < 0) list.push(id);
+    store.set(KEY_WRONG, list);
+    store.set(KEY_WRONG_META, meta);
+    paintWrongCount();
   }
 
   function clearWrong(id) {
-    store.set(KEY_WRONG, wrongBook().filter((x) => x !== id));
+    const list = wrongBook();
+    if (list.indexOf(id) < 0) return;
+    store.set(KEY_WRONG, list.filter((x) => x !== id));
+    const meta = wrongMeta();
+    delete meta[id];
+    store.set(KEY_WRONG_META, meta);
+    paintWrongCount();
   }
 
   function markSeen(id) {
@@ -148,17 +184,32 @@
     }
     let idx = 0;
     let okCount = 0;
+    /* 这一组里答错过的题:结束页要列出来,还能一键只重练这几道 */
+    const missed = [];
 
     function finish() {
       const total = questions.length;
       const pct = Math.round((okCount / total) * 100);
+      const missHTML = missed.length
+        ? '<div class="summary-miss"><p class="summary-miss-k">这一组错了 ' + missed.length + " 题,已经收进错题本:</p><ul>" +
+          missed
+            .map(function (q) {
+              const pkp = pool[q.kp];
+              return "<li>" + esc(q.stem) +
+                (pkp ? '<a href="#/' + (pkp.kind === "rule" ? "rules/" : "terms/") + pkp.id + '">回顾:' + esc(pkp.title) + "</a>" : "") +
+                "</li>";
+            })
+            .join("") +
+          "</ul></div>"
+        : "";
       root.innerHTML =
         '<div class="summary">' +
         '<div class="summary-score">' + okCount + " / " + total + "</div>" +
         "<p>正确率 " + pct + "% · " +
         (pct >= 80 ? "这一组掌握得不错。" : pct >= 50 ? "基本概念有了,细节还需要再过一遍。" : "建议回到对应知识点重读一遍定义。") +
-        "</p>" +
+        "</p>" + missHTML +
         '<div class="quiz-actions" style="justify-content:center">' +
+        (missed.length ? '<button class="btn btn--ghost" id="q-retry">只练错这几题(' + missed.length + ")</button>" : "") +
         '<button class="btn btn--primary" id="q-again">再来一遍</button>' +
         "</div></div>";
       const again = root.querySelector("#q-again");
@@ -166,7 +217,14 @@
         again.addEventListener("click", () => {
           idx = 0;
           okCount = 0;
+          missed.length = 0;
           draw();
+        });
+      }
+      const retry = root.querySelector("#q-retry");
+      if (retry) {
+        retry.addEventListener("click", () => {
+          mountQuiz(root, missed.slice(), {});
         });
       }
       if (opts.onFinish) opts.onFinish(okCount, total);
@@ -217,6 +275,7 @@
           if (!right) {
             btn.classList.add("is-no");
             markWrong(q.id);
+            missed.push(q);
           } else {
             clearWrong(q.id);
             okCount++;
@@ -677,7 +736,7 @@
       '<button class="chip" data-scope="all">全部 ' + D.questions.length + " 题</button>" +
       '<button class="chip" data-scope="basic">只做入门</button>' +
       '<button class="chip" data-scope="pro">只做进阶</button>' +
-      '<button class="chip" data-scope="wrong">错题本(' + wrong.length + ")</button>" +
+      '<button class="chip" data-scope="wrong">错题本(<span data-wrong-n>' + wrong.length + "</span>)</button>" +
       "</div>" +
       '<div id="quiz-stage"></div>' +
       '<section class="sim-entry">' +
@@ -697,10 +756,22 @@
         const scope = btn.dataset.scope;
         let list = D.questions.slice();
         if (scope === "basic" || scope === "pro") list = list.filter((q) => q.level === scope);
-        if (scope === "wrong") list = list.filter((q) => wrong.includes(q.id));
+        if (scope === "wrong") {
+          /* 现读现算:刚在别处答错的题、刚答对清掉的题,这里都要立刻反映出来 */
+          const meta = wrongMeta();
+          list = wrongBook()
+            .map((id) => qById[id])
+            .filter(Boolean)
+            .sort((a, b) => ((meta[b.id] && meta[b.id].t) || 0) - ((meta[a.id] && meta[a.id].t) || 0));
+          paintWrongCount();
+        }
         if (scope === "random") list = shuffle(list).slice(0, 10);
         if (!list.length) {
-          stage.innerHTML = '<p class="empty">这一组暂时没有题目。先去 <a href="#/rules" style="color:var(--accent)">规则百科</a> 读几张卡片吧。</p>';
+          stage.innerHTML = '<p class="empty">' +
+            (scope === "wrong"
+              ? "错题本还是空的。做错一道题它会自己进来,答对一次就移出去。"
+              : '这一组暂时没有题目。先去 <a href="#/rules" style="color:var(--accent)">规则百科</a> 读几张卡片吧。') +
+            "</p>";
           return;
         }
         mountQuiz(stage, list, {});
@@ -2762,6 +2833,8 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-28 · 背景铺满全站:球场底纹(中线、中圈、两侧禁区弧、四角旗弧加斜向草茬)从首页 hero 里搬出来,做成固定不动的整屏背景层,规则、术语、路径、测验、战术板、详情页都共用同一张,往下翻也不会只剩上半截;首页左右两块同时加宽(右栏 336→480、副标题 54→64 字),中间那条过道收窄一半。</li>" +
+      "<li>2026-11-28 · 修错题本不刷新:以前错题本的数字是进测验页时拍的快照,做完题点「看结果」,chip 上的数还是旧的,点进去还会说「这一组暂时没有题目」。现在错题本只走一个入口读写,页面上所有「错题本 N」都直接跟着数据走;结果页会把这一组错的题逐条列出来、标出对应知识点,并给一个「只练错这几题」的按钮;错题按最近答错时间排,每题还记了错过几次。</li>" +
       "<li>2026-11-28 · 边距统一:规则百科、术语词典、学习路径、测验、比赛模拟、战术板都改成首页那套弹性宽度,页头页脚一起对齐,1440 屏左右各留约 43px、1920 屏封顶 1400;学习路径在宽屏下改成两列并排,详情页正文仍收在 720 保持行长。</li>" +
       "<li>2026-11-28 · 首页放宽:内容区改成随视口伸缩——小屏顶满只留内边距,桌面按比例留边,超宽封顶 1400;标题固定两行,大屏放大到 56px;模块卡固定三列(平板两列、手机一列)。</li>" +
       "<li>2026-11-28 · 规则详情页加编号刻度:标题右上方一条 20 格的细刻度尺,当前这条高亮,旁边标出「09 / 20」。编号顺序与规则百科列表一致,翻到哪条都清楚自己站在哪。</li>" +
@@ -2918,7 +2991,6 @@
     const seen = seenBook();
     const doneCount = Object.keys(seen).length;
     app.innerHTML =
-      '<div class="hero-band">' + heroBg() +
       '<div class="wrap wrap--home"><section class="hero">' +
       '<div class="hero-copy">' +
       '<p class="eyebrow">原创足球规则与术语学习站</p>' +
@@ -2928,7 +3000,7 @@
       heroProg() +
       "</div>" +
       '<aside class="daily" id="daily" aria-label="每日一题"></aside>' +
-      "</section></div></div>" +
+      "</section></div>" +
       '<div class="wrap wrap--home">' +
       pitchBand() +
       '<section class="stats">' +
@@ -2970,26 +3042,33 @@
       (ICON_PATHS[name] || "") + "</svg>";
   }
 
-  /* ---------- 首页 hero ---------- */
+  /* ---------- 全站背景 ---------- */
 
-  /* 全宽球场底纹:中线、中圈、两侧禁区弧、四个角旗弧,再加一层草纹横线。
-     宽度铺满视口,内容仍在 .wrap 里居中,所以左右留白变成了背景而不是空白。 */
+  /* 一层球场底纹:中线、中圈、两侧禁区弧、四个角旗弧,外加一层斜向草茬。
+     viewBox 按视口比例画(1440×900),slice 裁边铺满,**整屏都盖住**,
+     所以不论哪个模块、滚到多下面,背景都是同一张。 */
   function heroBg() {
     return (
       '<div class="hero-bg" aria-hidden="true">' +
-      '<svg viewBox="0 0 1440 520" preserveAspectRatio="xMidYMid slice">' +
+      '<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">' +
       '<g stroke="var(--hero-line)" fill="none" stroke-width="1.5">' +
-      '<line x1="720" y1="0" x2="720" y2="520" stroke-width="1.8"/>' +
-      '<ellipse cx="720" cy="260" rx="104" ry="100" stroke-opacity="0.5"/>' +
-      '<circle cx="720" cy="260" r="3.2" fill="var(--hero-line)" stroke="none"/>' +
-      '<path d="M0 116 Q88 260 0 404"/>' +
-      '<path d="M1440 116 Q1352 260 1440 404"/>' +
+      '<line x1="720" y1="0" x2="720" y2="900" stroke-width="1.8"/>' +
+      '<ellipse cx="720" cy="268" rx="108" ry="104" stroke-opacity="0.5"/>' +
+      '<circle cx="720" cy="268" r="3.2" fill="var(--hero-line)" stroke="none"/>' +
+      '<path d="M0 156 Q104 268 0 380"/>' +
+      '<path d="M1440 156 Q1336 268 1440 380"/>' +
       '<path d="M0 26 A26 26 0 0 1 26 0"/>' +
       '<path d="M1414 0 A26 26 0 0 1 1440 26"/>' +
-      '<path d="M0 494 A26 26 0 0 0 26 520"/>' +
-      '<path d="M1414 520 A26 26 0 0 0 1440 494"/>' +
+      '<path d="M0 874 A26 26 0 0 0 26 900"/>' +
+      '<path d="M1414 900 A26 26 0 0 0 1440 874"/>' +
       "</g></svg></div>"
     );
+  }
+
+  /* 背景只在启动时画一次:换模块不重绘,也不会跟着页面滚走 */
+  function paintBg() {
+    const el = document.getElementById("bg");
+    if (el) el.innerHTML = heroBg();
   }
 
   /* 左栏底部的三个入口:填掉两栏高度差,同时把最常用的下一步摆到首屏 */
@@ -3000,7 +3079,7 @@
     return (
       '<div class="hero-acts">' +
       '<a class="ha ha--main" href="#/rules/' + pick.id + '">' + icon("dice", 15) + "随机一条规则</a>" +
-      '<a class="ha" href="#/quiz">' + icon("quiz", 15) + quizText + "</a>" +
+      '<a class="ha" href="#/quiz">' + icon("quiz", 15) + '<span data-wrong-act>' + quizText + "</span></a>" +
       '<a class="ha" href="#/tactics">' + icon("tactics", 15) + "打开战术板</a>" +
       "</div>"
     );
@@ -3088,6 +3167,7 @@
   }
 
   window.addEventListener("hashchange", render);
+  paintBg();
   paintFooter();
   render();
 })();
