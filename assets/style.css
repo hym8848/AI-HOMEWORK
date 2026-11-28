@@ -2302,3 +2302,59 @@ h1, h2, h3, h4 { line-height: 1.3; }
 
   .doc > .detail { padding-top: 22px; }
 }
+
+/* ---------- 规则编号刻度 ---------- */
+
+.dh-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.rule-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+}
+
+.rs-marks {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 13px;
+}
+
+.rs-marks i {
+  display: block;
+  width: 3px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--ink-hint);
+  opacity: 0.42;
+}
+
+/* 暗底上同样的透明度太淡,补一点 */
+@media (prefers-color-scheme: dark) {
+  .rs-marks i { opacity: 0.55; }
+}
+
+.rs-marks i.on {
+  height: 13px;
+  background: var(--accent);
+}
+
+.rs-num {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--ink-hint);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .rs-marks i { width: 2px; }
+  .rs-marks { gap: 2px; }
+}

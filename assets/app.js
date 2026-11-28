@@ -406,6 +406,25 @@
     return links.length ? '<div class="link-chips">' + links.join("") + "</div>" : '<p class="meta-line">暂无关联条目。</p>';
   }
 
+  /* 规则编号刻度:一格一条,当前这条高亮。
+     顺序与列表页一致(按分类排),所以「第 7 条」点回列表也确实是第 7 张。 */
+  function ruleScale(id) {
+    const sorted = D.rules.slice().sort(function (a, b) {
+      return orderIndex(CAT_ORDER_RULE, a.cat) - orderIndex(CAT_ORDER_RULE, b.cat);
+    });
+    const i = sorted.map(function (r) { return r.id; }).indexOf(id);
+    if (i < 0) return "";
+    const marks = sorted
+      .map(function (r, k) { return "<i" + (k === i ? ' class="on"' : "") + "></i>"; })
+      .join("");
+    const no = ("0" + (i + 1)).slice(-2);
+    return (
+      '<span class="rule-scale" title="第 ' + (i + 1) + " 条 / 共 " + sorted.length + ' 条">' +
+      '<span class="rs-marks" aria-hidden="true">' + marks + "</span>" +
+      '<b class="rs-num">' + no + " / " + sorted.length + "</b></span>"
+    );
+  }
+
   /* ---------- 页内目录 ---------- */
 
   /* 上一个页面的滚动监听要拆掉,不然它会一直跟着新页面算位置 */
@@ -495,7 +514,8 @@
       '<article class="detail">' +
       '<a class="back" href="' + esc(backHref("rule")) + '">← 规则百科</a>' +
       '<div class="detail-head">' +
-      '<span class="' + badgeClass(r.level) + '">' + levelName(r.level) + "</span>" +
+      '<div class="dh-top"><span class="' + badgeClass(r.level) + '">' + levelName(r.level) + "</span>" +
+      ruleScale(r.id) + "</div>" +
       "<h1>" + esc(r.title) + "</h1>" +
       '<div class="meta-line"><span class="cat-tag" style="--cat:' + catTone(r.cat) + '">' + esc(r.cat) + "</span> · 更新于 " + esc(r.updated) + " · 原创改写</div>" +
       "</div>" +
@@ -2741,6 +2761,7 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-28 · 规则详情页加编号刻度:标题右上方一条 20 格的细刻度尺,当前这条高亮,旁边标出「09 / 20」。编号顺序与规则百科列表一致,翻到哪条都清楚自己站在哪。</li>" +
       "<li>2026-11-28 · 首页换了一层视觉:标题后面铺开整幅球场底纹(中线、中圈、两侧禁区弧、角旗弧,加一层斜向草茬),左右两侧的留白不再空着;左栏补了三个入口——随机一条规则、错题本或十道题、打开战术板——和一条全站阅读进度;六个模块卡各配一个线性图标。</li>" +
       "<li>2026-11-28 · 规则百科改成和术语词典一样的双栏:类别与难度竖排在左、各带条数,搜索框和卡片在右。窄屏下左侧退回页面顶部的一排横向按钮。</li>" +
       "<li>2026-11-28 · 详情页加页内目录:右侧一栏列出这一页的所有小节,跟着滚动走,读到哪一节就亮哪一条,点一下直接跳过去;手机宽度下收成正文上方一行小标签,横着滑。规则页与术语页都有。</li>" +
