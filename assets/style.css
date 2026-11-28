@@ -1594,6 +1594,74 @@ h1, h2, h3, h4 { line-height: 1.3; }
 
 .board-toolbar .chip { font-size: 12.5px; padding: 6px 10px; }
 
+/* 对手控制条:只在显示对手时出现,平时不占版面 */
+.away-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+  margin: -4px 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.away-bar[hidden] { display: none; }
+
+.away-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.away-k {
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-hint);
+  white-space: nowrap;
+}
+
+.away-bar .chip { font-size: 12px; padding: 5px 10px; }
+
+.away-custom {
+  font-size: 11.5px;
+  line-height: 1;
+  padding: 6px 10px;
+  border-radius: 100px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-line);
+  color: var(--warn-ink);
+  white-space: nowrap;
+}
+
+.away-stat {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-hint);
+}
+
+.away-stat:empty { display: none; }
+
+/* 对位连线:画在圆点下面一层,红圈标出最近的对手也离得远的位置 */
+.link-layer line {
+  stroke: var(--ink-soft);
+  stroke-width: 2;
+  stroke-opacity: 0.32;
+  stroke-dasharray: 7 7;
+}
+
+.link-layer circle {
+  fill: none;
+  stroke: #e5484d;
+  stroke-width: 3;
+  stroke-opacity: 0.78;
+  stroke-dasharray: 9 7;
+}
+
 /* 阵型选择器:每个模板配一张站位缩略图 */
 .sec-label {
   font-size: 12px;

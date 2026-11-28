@@ -1450,6 +1450,9 @@
       formation: f.id,
       home: f.slots.map((s) => ({ ...s })),
       away: null,
+      awayFormation: "f-442",
+      awayShift: 0,
+      awayLink: false,
       lineX: null
     };
   }
@@ -1480,10 +1483,16 @@
       const a = raw.away.map(cleanPlayer);
       if (a.every(Boolean)) away = a;
     }
+    /* awayFormation 允许是空串:教学场景的对手是手写坐标,不属于任何模板,读回来还要保持这个状态 */
+    const af = raw.awayFormation;
+    const afOk = typeof af === "string" && (af === "" || D.formations.some((f) => f.id === af));
     return {
       formation: raw.formation,
       home: home,
       away: away,
+      awayFormation: afOk ? af : "f-442",
+      awayShift: raw.awayShift === 1 || raw.awayShift === -1 ? raw.awayShift : 0,
+      awayLink: !!raw.awayLink,
       lineX: typeof raw.lineX === "number" && raw.lineX > 0 && raw.lineX < 100 ? raw.lineX : null
     };
   }
@@ -1491,6 +1500,142 @@
   /* 每一次会改变站位的操作结束后调用,切换模块再回来就是上一次的样子 */
   function autoSaveBoard() {
     store.set(KEY_BOARD, board);
+  }
+
+  /* ---------- 对手:阵型、进退档位、对位连线 ---------- */
+
+  /* 三档进退的位移量(球场百分比)。
+     取奇数:阵型坐标基本都是偶数,平移偶数会让两队某个点正好重合成一个圆点。
+     -7 在八个阵型里最小间距还有 1 个单位,彼此贴住也分得清 */
+  const AWAY_SHIFT = { "-1": 5, "0": 0, "1": -7 };
+
+  function awayDX() {
+    const v = AWAY_SHIFT[String(board.awayShift || 0)];
+    return typeof v === "number" ? v : 0;
+  }
+
+  /* 按模板生成对手:整体镜像到另一半场。
+     x、y 都要翻——两队是面对面站的,对手的右边在图上是上方;
+     只翻 x 会让两条边路错位(我方左边锋连到对手的左边前卫),对位关系全是错的 */
+  function setAway(fid) {
+    const tpl =
+      D.formations.find((x) => x.id === fid) ||
+      D.formations.find((x) => x.id === "f-442") ||
+      D.formations[0];
+    board.awayFormation = tpl.id;
+    board.awayShift = 0;
+    board.away = tpl.slots.map(function (s) {
+      return { pos: s.pos, x: 100 - s.x, y: 100 - s.y };
+    });
+  }
+
+  /* 档位记的是「最近一次整体往哪边挪」,位移直接落到坐标上:
+     看到的坐标就是存下来的坐标,拖过、存过、再读回来都不会错位 */
+  function applyShift(next) {
+    const to = AWAY_SHIFT[String(next)];
+    if (typeof to !== "number") return;
+    const d = to - awayDX();
+    if (d && board.away) {
+      board.away.forEach(function (p) {
+        p.x = Math.min(99, Math.max(1, p.x + d));
+      });
+    }
+    board.awayShift = next;
+  }
+
+  /* 对位:每个我方球员找最近的对手。门将两边都不参与——门将的对位没有意义,只会把线拉满全场 */
+  const FREE_D = 18;
+
+  function linkPairs(home, away) {
+    if (!home || !away) return [];
+    const out = [];
+    home.forEach(function (h) {
+      if (h.pos === "GK") return;
+      let best = null;
+      let bd = Infinity;
+      away.forEach(function (a) {
+        if (a.pos === "GK") return;
+        const dx = h.x - a.x;
+        const dy = h.y - a.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d < bd) {
+          bd = d;
+          best = a;
+        }
+      });
+      if (best) out.push({ h: h, a: best, d: bd, free: bd > FREE_D });
+    });
+    return out;
+  }
+
+  function toPx(v) { return (v / 100) * PITCH_W; }
+  function toPy(v) { return (v / 100) * PITCH_H; }
+
+  /* 连线画在圆点下面一层,红色的圈标出「最近的对手也离得远」的位置 */
+  function linkageMarkup(home, away) {
+    const pairs = linkPairs(home, away);
+    if (!pairs.length) return "";
+    const lines = pairs
+      .map(function (o) {
+        return '<line x1="' + toPx(o.h.x).toFixed(1) + '" y1="' + toPy(o.h.y).toFixed(1) +
+          '" x2="' + toPx(o.a.x).toFixed(1) + '" y2="' + toPy(o.a.y).toFixed(1) + '" />';
+      })
+      .join("");
+    const rings = pairs
+      .filter(function (o) { return o.free; })
+      .map(function (o) {
+        return '<circle cx="' + toPx(o.h.x).toFixed(1) + '" cy="' + toPy(o.h.y).toFixed(1) + '" r="30" />';
+      })
+      .join("");
+    return '<g class="link-layer">' + lines + rings + "</g>";
+  }
+
+  /* 对手控制条:只在显示对手时出现,不占平时的版面 */
+  function paintAwayBar() {
+    const bar = document.getElementById("away-bar");
+    if (!bar) return;
+    const on = !!board.away;
+    bar.hidden = !on;
+    const awayBtn = document.querySelector('#board-actions [data-act="away"]');
+    if (awayBtn) awayBtn.classList.toggle("is-on", on);
+    const linkBtn = document.querySelector('#board-actions [data-act="link"]');
+    if (linkBtn) {
+      linkBtn.hidden = !on;
+      linkBtn.classList.toggle("is-on", on && !!board.awayLink);
+      linkBtn.textContent = board.awayLink ? "收起连线" : "对位连线";
+    }
+    if (!on) return;
+
+    const fBox = document.getElementById("away-f");
+    if (fBox) {
+      /* 教学场景自带的对手不属于任何模板,标出来,免得看成一整套 4-4-2 */
+      const custom = !D.formations.some(function (f) { return f.id === board.awayFormation; });
+      fBox.innerHTML =
+        (custom ? '<span class="away-custom">场景自带</span>' : "") +
+        D.formations
+          .map(function (f) {
+            return '<button class="chip' + (f.id === board.awayFormation ? " is-on" : "") +
+              '" data-af="' + f.id + '">' + esc(f.name) + "</button>";
+          })
+          .join("");
+    }
+    const sBox = document.getElementById("away-s");
+    if (sBox) {
+      Array.from(sBox.querySelectorAll("[data-shift]")).forEach(function (b) {
+        b.classList.toggle("is-on", Number(b.dataset.shift) === (board.awayShift || 0));
+      });
+    }
+    const stat = document.getElementById("away-stat");
+    if (stat) {
+      if (!board.awayLink) {
+        stat.textContent = "";
+      } else {
+        const pairs = linkPairs(board.home, board.away);
+        const free = pairs.filter(function (o) { return o.free; }).length;
+        stat.textContent = "已连 " + pairs.length + " 条对位线。" +
+          (free ? "有 " + free + " 个点没人管,红圈标出来了。" : "每个点附近都有人跟着。");
+      }
+    }
   }
 
   /* 位置库:中文名、职责、活动区域、典型锚点。
@@ -1598,11 +1743,11 @@
   const INTRO_ITEMS = [
     [
       "用途",
-      "以 11 对 11 的二维示意图对照阵型轮廓与位置职责。它是静态站位图,不含跑动、球权与传球路线,不作为临场指挥或比赛模拟工具。"
+      "以 11 对 11 的二维示意图对照阵型轮廓与位置职责,可以随时叫出一套对手站位做对位参照。它是静态图,不含跑动、球权与传球路线,不作为临场指挥或比赛模拟工具。"
     ],
     [
       "方向",
-      "球场以球门分列左右两端的方式摆放:左端为本方球门,右端为对手球门,本方由左向右进攻,对手的站位则按相反方向摆放。"
+      "球场以球门分列左右两端:左端是本方球门,右端是对手球门,本方由左向右进攻。对手正面朝我们站立,它的左右在图上跟我们正好相反——左上角那个对手边卫,其实是它的右后卫。"
     ],
     [
       "阵型命名",
@@ -1610,7 +1755,7 @@
     ],
     [
       "调整与命名",
-      "按住圆点拖动即可改位置。松手后按落点坐标列出最接近的几个位置名称,点选其一即改写圆点内的缩写与对应职责说明;也可以在下拉框中直接选择全部 19 个位置。每个圆点可填 1 至 8 个字的自定义名字,显示在圆点下方,仅用于辨识。"
+      "按住圆点拖动即可改位置,双方圆点都能拖。松手后按落点坐标列出最接近的几个位置名称,点选其一即改写圆点内的缩写与对应职责说明;也可以在下拉框中直接选择全部 19 个位置。每个圆点可填 1 至 8 个字的自定义名字,显示在圆点下方,仅用于辨识。"
     ],
     [
       "提示与参照",
@@ -1622,7 +1767,7 @@
     ],
     [
       "数据与局限",
-      "站位的每一次改动(阵型、位置、球员名)都会自动保留在本机浏览器,切换模块、刷新页面或重新打开后再回来仍是原来的样子;也可以用「存快照 / 读快照」另存一份随时读回。这些内容不上传、不跨设备同步,清除浏览器数据后即不再保留。示意图不按真实球场比例绘制,球员之间的间距只表示相对关系。"
+      "站位的每一次改动(阵型、位置、球员名、对手与连线开关)都会自动保留在本机浏览器,切换模块、刷新页面或重新打开后再回来仍是原来的样子;也可以用「存快照 / 读快照」另存一份随时读回。这些内容不上传、不跨设备同步,清除浏览器数据后即不再保留。示意图不按真实球场比例绘制,球员之间的间距只表示相对关系。"
     ]
   ];
 
@@ -1657,9 +1802,21 @@
       '<div class="board-tip" id="board-tip"></div></div>' +
       '<div class="board-toolbar" id="board-actions">' +
       '<button class="chip" data-act="away">显示对手</button>' +
+      '<button class="chip" data-act="link" hidden>对位连线</button>' +
       '<button class="chip" data-act="save">存快照</button>' +
       '<button class="chip" data-act="load">读快照</button>' +
       '<button class="chip" data-act="reset">恢复模板</button>' +
+      "</div>" +
+      '<div class="away-bar" id="away-bar" hidden>' +
+      '<div class="away-group"><span class="away-k">对手阵型</span>' +
+      '<div class="chips" id="away-f"></div></div>' +
+      '<div class="away-group"><span class="away-k">整体位置</span>' +
+      '<div class="chips" id="away-s">' +
+      '<button class="chip" data-shift="-1">回收</button>' +
+      '<button class="chip" data-shift="0">对峙</button>' +
+      '<button class="chip" data-shift="1">压上</button>' +
+      "</div></div>" +
+      '<p class="away-stat" id="away-stat"></p>' +
       "</div>" +
       '<div class="board-edit" id="board-edit" hidden>' +
       '<div class="be-top"><b id="be-title">已选中球员</b><span class="be-hint" id="be-hint"></span></div>' +
@@ -1677,10 +1834,7 @@
       '<p class="board-note">每张图是一场球的横向视图,左端是本方球门。方框是这个位置主要覆盖的区域,圆点是它最常见的站位。</p>' +
       '<div id="pos-guide"></div></div>';
 
-    /* 按钮状态跟着棋盘走:上次开着对手,回来也要是开着的 */
-    const awayBtn = app.querySelector('#board-actions [data-act="away"]');
-    if (awayBtn && board.away) awayBtn.classList.add("is-on");
-
+    /* 按钮状态跟着棋盘走:上次开着对手,回来也要是开着的(paintAwayBar 统管) */
     paintBoard();
     paintRoles();
     bindBoard();
@@ -1802,11 +1956,13 @@
     const away = board.away
       ? board.away.map((p, i) => playerMarkup(p, "away", i)).join("")
       : "";
-    svg.innerHTML = pitchSvg(offsideLineMarkup(board.lineX) + home + away);
+    const link = board.away && board.awayLink ? linkageMarkup(board.home, board.away) : "";
+    svg.innerHTML = pitchSvg(offsideLineMarkup(board.lineX) + link + home + away);
     const note = document.getElementById("board-note");
     const f = D.formations.find((x) => x.id === board.formation);
     if (note && f) note.textContent = "当前阵型:" + f.name + " · " + f.desc;
     updateShape();
+    paintAwayBar();
   }
 
   /* ---------- 选中球员后的位置 / 名字编辑 ---------- */
@@ -1999,7 +2155,9 @@
     return (
       '<g class="player' + (isSel ? " is-sel" : "") + '" data-team="' + team + '" data-i="' + i + '" transform="translate(' + cx.toFixed(1) + "," + cy.toFixed(1) + ')">' +
       (isSel ? '<circle r="26" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-dasharray="6 4" />' : "") +
-      '<circle r="19" fill="' + fill + '" fill-opacity="0.92" stroke="rgba(0,0,0,.18)" stroke-width="1.2" />' +
+      /* 底下一层球场色:两队贴身时(中锋顶住中卫)靠它把两个圆点分开,不至于糊成一团 */
+      '<circle class="p-chip" r="21" fill="var(--pitch)" fill-opacity="0.92" />' +
+      '<circle r="19" fill="' + fill + '" fill-opacity="0.94" stroke="rgba(0,0,0,.16)" stroke-width="1.2" />' +
       '<text y="0.5" text-anchor="middle" dominant-baseline="central" font-size="11.5" font-weight="600" fill="#fff">' + esc(label) + "</text>" +
       (nm
         ? '<text class="player-name" y="36" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)" stroke="var(--surface)" stroke-width="3.6" paint-order="stroke">' + esc(nm.slice(0, 6)) + "</text>"
@@ -2137,20 +2295,58 @@
       });
     });
 
+    /* 对手控制条:换对手阵型、整体进退。换阵型会覆盖拖过的对手站位,所以每次都提示一句 */
+    const awayBar = document.getElementById("away-bar");
+    if (awayBar) {
+      awayBar.addEventListener("click", function (e) {
+        const fb = e.target.closest("[data-af]");
+        if (fb) {
+          const label = fb.textContent;
+          setAway(fb.dataset.af);
+          sel = null;
+          paintBoard();
+          updateEditPanel();
+          autoSaveBoard();
+          flash("对手换成了 " + label + ",原来的对手站位被覆盖。");
+          return;
+        }
+        const sb = e.target.closest("[data-shift]");
+        if (!sb) return;
+        const v = Number(sb.dataset.shift);
+        if (v === (board.awayShift || 0)) return;
+        applyShift(v);
+        paintBoard();
+        autoSaveBoard();
+        flash(
+          v === 1
+            ? "对手整体压上一档,身后那一大片空间跟着变大。"
+            : v === -1
+              ? "对手整体回收一档,中场让出来了。"
+              : "对手回到中位。"
+        );
+      });
+    }
+
     app.querySelectorAll("#board-actions [data-act]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const act = btn.dataset.act;
         if (act === "away") {
           if (board.away) {
             board.away = null;
+            board.awayLink = false;
             btn.classList.remove("is-on");
           } else {
-            const tpl = D.formations.find((x) => x.id === "f-442");
-            board.away = tpl.slots.map((s) => ({ ...s, x: 100 - s.x }));
+            setAway(board.awayFormation);
             btn.classList.add("is-on");
           }
           paintBoard();
           updateEditPanel();
+          autoSaveBoard();
+        }
+        if (act === "link") {
+          if (!board.away) return;
+          board.awayLink = !board.awayLink;
+          paintBoard();
           autoSaveBoard();
         }
         if (act === "save") {
@@ -2214,6 +2410,10 @@
           formation: board.formation,
           home: s.home.map((p) => ({ ...p })),
           away: s.away.map((p) => ({ ...p })),
+          /* 场景的对手是手写坐标,不属于任何模板:留空,免得控制条把 4-4-2 标成选中 */
+          awayFormation: "",
+          awayShift: 0,
+          awayLink: false,
           lineX: typeof s.lineX === "number" ? s.lineX : null
         };
         sel = null;
@@ -2249,6 +2449,7 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-28 · 战术板「显示对手」扩成三件事:一是对手阵型可选,8 个模板任意切换,不再写死 4-4-2;二是整体进退分回收、对峙、压上三档,一键看对手把防线推到哪;三是对位连线,给我方每个球员连一条虚线到最近的对手,并把身边最近的对手也在二十米开外的点用红圈标出来,一眼看出哪里是没人管的空当。控制条只在打开对手时出现,平时不占版面;这些状态连同阵型一起存在本机。</li>" +
       "<li>2026-11-28 · 比赛模拟(串联题):测验中心新增「九十分钟」,一场球分九个瞬间——开局逼抢、手球争议、越位、角球防守、补时任意球、体能下降、破坏单刀、点球、收尾。每题三个选择,各自改写比分、士气、体能与吃牌;终场给结果、纠正建议与逐条复盘,复盘里可跳到对应知识点。练的是临场判断,不是背定义。</li>" +
       "<li>2026-11-28 · 阵型攻防演示:8 个阵型术语(4-4-2、4-3-3、4-2-3-1、3-5-2、4-1-4-1、4-4-2 菱形、3-4-3、5-3-2)的站位图下方各加「进攻模拟 / 防守模拟」两个按钮,点击在同块球场上跑一段动画:进攻分后场出球、中场前顶、边路拉开、禁区终结四拍;防守分就地延缓、全队回收、落位成型三拍,并画出对手的站位。动画按阵型模板的实际坐标推演,每个阵型的路线不同。</li>" +
       "<li>2026-11-28 · 术语词典改双栏:类别与难度竖排在左,搜索框与条目在右,类别旁标出条数;窄屏自动回到横向筛选。各模块简介改成更短的口语说法,去掉书面腔。</li>" +
@@ -2394,7 +2595,7 @@
       moduleCard("02", "术语词典", "看球、踢球时听到的说法都在这。19 个位置另附训练方案和饮食建议。", "#/terms", D.terms.length + " 个词条") +
       moduleCard("03", "学习路径", "五条路线,从入门到临场速查。读完一张自己打勾。", "#/paths", D.paths.length + " 条路径") +
       moduleCard("04", "测验中心", "题对着知识点出,答错有解释,还会进错题本。也能玩一局比赛模拟。", "#/quiz", D.questions.length + " 道题") +
-      moduleCard("05", "战术板", D.formations.length + " 个阵型、" + D.scenarios.length + " 个教学场景。圆点随便拖,位置名和球员名都能改。", "#/tactics", D.formations.length + " 个阵型") +
+      moduleCard("05", "战术板", D.formations.length + " 个阵型、" + D.scenarios.length + " 个教学场景。圆点随便拖,位置名和球员名都能改,还能叫出一套对手站位逐点对位。", "#/tactics", D.formations.length + " 个阵型") +
       moduleCard("06", "关于与来源", "内容哪来的、有哪些免责、写错了去哪儿说。", "#/about", "必读") +
       "</section></div>";
 
