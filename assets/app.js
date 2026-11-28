@@ -257,9 +257,9 @@
     const title = isRule ? "规则百科" : "术语词典";
     const sub = isRule
       ? "共 " + D.rules.length + " 条,越位、手球、犯规、VAR 都有。每条先讲场上发生了什么,再说裁判凭什么这么判,末尾几道小题。"
-      : "共 " + D.terms.length + " 条,看球、踢球时听到的说法都在这儿。要查哪一条,直接点左边的类别;" +
+      : "共 " + D.terms.length + " 条,看球、踢球时听到的说法都在这儿。要查哪一条,直接点左边的类别。另有 " +
         D.terms.filter(function (t) { return t.training; }).length +
-        " 个位置角色另附训练方案与饮食建议。";
+        " 个位置角色附训练方案与饮食建议。";
 
     /* 术语页的类别是竖排的,右侧带条数;规则页横排,只放名字 */
     const catChips = cats
