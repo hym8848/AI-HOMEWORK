@@ -558,7 +558,7 @@
       '<section class="sim-entry">' +
       '<div class="sim-entry-txt"><span class="sim-entry-k">串联题</span>' +
       "<h2>比赛模拟 · " + esc(D.match.title) + "</h2>" +
-      "<p>一场球分九个瞬间,比分、士气、体能都跟着你的选择走。练的是临场反应,不是背定义。</p></div>" +
+      "<p>一场球九个瞬间,每局从二十多个局面里随机抽。比分、士气、体能都跟着你的选择走,练的是临场反应。</p></div>" +
       '<a class="btn btn--primary" href="#/match">开一场</a></section>' +
       "</div>";
 
@@ -598,8 +598,44 @@
 
   let sim = null;
 
+  /* 分钟数:取 "45+2′" 里的 45,只用来排序和分段 */
+  function minNum(ev) {
+    const m = String((ev && ev.min) || "").match(/^\d+/);
+    return m ? Number(m[0]) : 50;
+  }
+
+  /* 一局抽 9 个瞬间,按比赛进程分三段各抽几个:
+     纯随机很容易抽成九件都挤在中场,分段之后每场都有开局、中段和收尾。
+     选项顺序也一起打乱——同一个局面连玩两把,正确答案不该总落在同一个字母上。 */
+  function pickMatchEvents() {
+    const all = D.match.events.slice();
+    const bands = [
+      { pool: all.filter(function (e) { return minNum(e) <= 45; }), n: 4 },
+      { pool: all.filter(function (e) { return minNum(e) > 45 && minNum(e) <= 70; }), n: 3 },
+      { pool: all.filter(function (e) { return minNum(e) > 70; }), n: 2 }
+    ];
+    const picked = [];
+    bands.forEach(function (b) {
+      shuffle(b.pool).slice(0, b.n).forEach(function (e) { picked.push(e); });
+    });
+    /* 某一档不够就在剩下的里补足,总数始终是 9 */
+    if (picked.length < 9) {
+      shuffle(all.filter(function (e) { return picked.indexOf(e) < 0; }))
+        .slice(0, 9 - picked.length)
+        .forEach(function (e) { picked.push(e); });
+    }
+    return picked
+      .sort(function (a, b) { return minNum(a) - minNum(b); })
+      .map(function (e) {
+        return {
+          ref: e,
+          opts: shuffle(e.opts.map(function (o, i) { return { o: o, i: i }; }))
+        };
+      });
+  }
+
   function newSim() {
-    return { i: 0, gf: 0, ga: 0, mood: 6, stam: 8, card: 0, picked: null, log: [] };
+    return { events: pickMatchEvents(), i: 0, gf: 0, ga: 0, mood: 6, stam: 8, card: 0, picked: null, log: [] };
   }
 
   function simMeter(label, v) {
@@ -635,12 +671,12 @@
   }
 
   function paintSim() {
-    const M = D.match;
     const box = document.getElementById("sim");
     if (!box || !sim) return;
-    const total = M.events.length;
+    const total = sim.events.length;
     const done = sim.i >= total;
-    const ev = done ? null : M.events[sim.i];
+    const cur = done ? null : sim.events[sim.i];
+    const ev = cur ? cur.ref : null;
 
     let dots = "";
     for (let i = 0; i < total; i++) {
@@ -663,20 +699,20 @@
       body = simFinish();
     } else {
       const picked = sim.picked;
-      const opts = ev.opts
-        .map(function (o, k) {
+      const opts = cur.opts
+        .map(function (item, k) {
           let cls = "sim-opt";
           if (picked !== null) {
             if (k === picked) cls += " is-pick";
           }
           return '<button class="' + cls + '" data-opt="' + k + '"' + (picked !== null ? " disabled" : "") + ">" +
-            '<span class="sim-opt-k">' + "ABCDEFG".charAt(k) + "</span><span>" + esc(o.k) + "</span></button>";
+            '<span class="sim-opt-k">' + "ABCDEFG".charAt(k) + "</span><span>" + esc(item.o.k) + "</span></button>";
         })
         .join("");
 
       let fb = "";
       if (picked !== null) {
-        const o = ev.opts[picked];
+        const o = cur.opts[picked].o;
         fb = '<div class="sim-res">' +
           "<p>" + esc(o.res) + "</p>" +
           '<div class="sim-res-foot">' +
@@ -700,7 +736,7 @@
       btn.addEventListener("click", function () {
         if (sim.picked !== null) return;
         const k = Number(btn.dataset.opt);
-        const o = ev.opts[k];
+        const o = cur.opts[k].o;
         applyEff(o.eff || {});
         sim.picked = k;
         sim.log.push({ min: ev.min, k: o.k, good: !!o.good, kp: o.kp || "", tip: ev.tip || "" });
@@ -734,7 +770,7 @@
   }
 
   function simFinish() {
-    const total = D.match.events.length;
+    const total = sim.events.length;
     const good = sim.log.filter(function (x) { return x.good; }).length;
     const diff = sim.gf - sim.ga;
     const result = diff > 0 ? "赢下这场" : diff === 0 ? "打成平局" : "输掉这场";
@@ -766,6 +802,7 @@
       '<p class="sim-verdict">' + verdict + "</p>" +
       '<h3 class="sim-log-k-head">这一场你的 ' + total + " 个选择</h3>" +
       '<ul class="sim-log">' + rows + "</ul>" +
+      '<p class="sim-end-hint">每局抽到的九个瞬间不一样,选项顺序也不固定;再来一场会换一批。</p>' +
       '<div class="sim-end-foot">' +
       '<button class="btn btn--primary" id="sim-again">再来一场</button>' +
       '<a class="btn btn--ghost" href="#/quiz">去做普通题</a>' +
@@ -1268,13 +1305,25 @@
     return frames;
   }
 
-  function formationDemo(f) {
+  /* 演示的起始站位:模板原样 + 球放在最靠后的非门将球员脚下。
+     跑动画、恢复站位都要用它,计算方式只留一份 */
+  function demoStart(f) {
     const gk = f.slots.findIndex(function (s) { return s.pos === "GK"; });
     const deepest = f.slots
       .map(function (s, i) { return { s: s, i: i }; })
       .filter(function (o) { return o.i !== gk; })
       .sort(function (a, b) { return a.s.x - b.s.x; })[0];
-    const ball0 = deepest ? demoBallAt(deepest.s) : { x: 20, y: 50 };
+    return {
+      pos: f.slots.map(function (s) { return { x: s.x, y: s.y }; }),
+      ball: deepest ? demoBallAt(deepest.s) : { x: 20, y: 50 }
+    };
+  }
+
+  const DEMO_HINT = "点按钮,看这套阵型怎么往前推、怎么往回收";
+
+  function formationDemo(f) {
+    const start = demoStart(f);
+    const ball0 = start.ball;
 
     const dots = f.slots
       .map(function (s, i) {
@@ -1301,9 +1350,10 @@
       '<div class="demo-bar">' +
       '<button class="chip" data-mode="atk">进攻模拟</button>' +
       '<button class="chip" data-mode="def">防守模拟</button>' +
+      '<button class="chip demo-reset" data-demo-reset="1">恢复站位</button>' +
       '<span class="demo-state">站位</span>' +
       "</div>" +
-      '<p class="demo-note">点按钮,看这套阵型怎么往前推、怎么往回收</p>' +
+      '<p class="demo-note">' + DEMO_HINT + "</p>" +
       "</div>"
     );
   }
@@ -1331,7 +1381,36 @@
           playDemo(root, f, btn.dataset.mode);
         });
       });
+      const rb = root.querySelector("[data-demo-reset]");
+      if (rb) rb.addEventListener("click", function () { resetDemo(root, f); });
     });
+  }
+
+  /* 恢复原阵容:停在半路或已经演完都能一键回到模板站位,对手层一起收起 */
+  function resetDemo(root, f) {
+    stopDemo();
+    const svg = root.querySelector(".demo-svg");
+    const stateEl = root.querySelector(".demo-state");
+    const noteEl = root.querySelector(".demo-note");
+    const ballEl = root.querySelector(".demo-ball");
+    if (!svg || !stateEl || !ballEl) return;
+
+    Array.prototype.forEach.call(root.querySelectorAll("[data-mode]"), function (b) {
+      b.classList.remove("is-on");
+    });
+    const oppG = svg.querySelector(".demo-opp");
+    if (oppG) oppG.style.display = "none";
+
+    const start = demoStart(f);
+    Array.prototype.forEach.call(svg.querySelectorAll(".demo-dots .dd"), function (g, k) {
+      const p = start.pos[k];
+      if (!p) return;
+      g.setAttribute("transform", "translate(" + n(figX(p.x)) + "," + n(figY(p.y)) + ")");
+    });
+    ballEl.setAttribute("cx", n(figX(start.ball.x)));
+    ballEl.setAttribute("cy", n(figY(start.ball.y)));
+    stateEl.textContent = "站位";
+    if (noteEl) noteEl.textContent = DEMO_HINT;
   }
 
   function playDemo(root, f, mode) {
@@ -1353,14 +1432,10 @@
     const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     /* 起点固定回模板站位,保证每次点都是从「阵型原样」开始 */
-    const startPos = f.slots.map(function (s) { return { x: s.x, y: s.y }; });
+    const start = demoStart(f);
+    const startPos = start.pos;
     const startOpp = DEMO_OPP.map(function (p) { return { x: p.x, y: p.y }; });
-    const gk = f.slots.findIndex(function (s) { return s.pos === "GK"; });
-    const deepest = f.slots
-      .map(function (s, i) { return { s: s, i: i }; })
-      .filter(function (o) { return o.i !== gk; })
-      .sort(function (a, b) { return a.s.x - b.s.x; })[0];
-    const startBall = deepest ? demoBallAt(deepest.s) : { x: 20, y: 50 };
+    const startBall = start.ball;
 
     let cur = startPos;
     let curOpp = startOpp;
@@ -2449,6 +2524,8 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-28 · 九十分钟改成随机:比赛局面由 9 个扩到 " + D.match.events.length + " 个,新增开局回传、掷界外球、造越位失手、门将出击、二点球、对手伤停、战术犯规、快发任意球、换人时机、争顶肘部、反击选向、禁区假摔、门将持球超时、角旗护球、VAR 回看、补时最后一攻。每局按上半场、下半场、收尾三段抽 9 件并按分钟排好,三个选项的排列每次也重排——同一个局面连玩两把不会一模一样。</li>" +
+      "<li>2026-11-28 · 阵型演示加「恢复站位」:进攻或防守演示跑完后,一键回到模板的原始站位,对手层一起收起,再点重新看一遍。</li>" +
       "<li>2026-11-28 · 战术板「显示对手」扩成三件事:一是对手阵型可选,8 个模板任意切换,不再写死 4-4-2;二是整体进退分回收、对峙、压上三档,一键看对手把防线推到哪;三是对位连线,给我方每个球员连一条虚线到最近的对手,并把身边最近的对手也在二十米开外的点用红圈标出来,一眼看出哪里是没人管的空当。控制条只在打开对手时出现,平时不占版面;这些状态连同阵型一起存在本机。</li>" +
       "<li>2026-11-28 · 比赛模拟(串联题):测验中心新增「九十分钟」,一场球分九个瞬间——开局逼抢、手球争议、越位、角球防守、补时任意球、体能下降、破坏单刀、点球、收尾。每题三个选择,各自改写比分、士气、体能与吃牌;终场给结果、纠正建议与逐条复盘,复盘里可跳到对应知识点。练的是临场判断,不是背定义。</li>" +
       "<li>2026-11-28 · 阵型攻防演示:8 个阵型术语(4-4-2、4-3-3、4-2-3-1、3-5-2、4-1-4-1、4-4-2 菱形、3-4-3、5-3-2)的站位图下方各加「进攻模拟 / 防守模拟」两个按钮,点击在同块球场上跑一段动画:进攻分后场出球、中场前顶、边路拉开、禁区终结四拍;防守分就地延缓、全队回收、落位成型三拍,并画出对手的站位。动画按阵型模板的实际坐标推演,每个阵型的路线不同。</li>" +
@@ -2594,7 +2671,7 @@
       moduleCard("01", "规则百科", "越位、手球、犯规、红黄牌、VAR。先看场面,再看判罚依据,末尾几道题。", "#/rules", D.rules.length + " 张卡片") +
       moduleCard("02", "术语词典", "看球、踢球时听到的说法都在这。19 个位置另附训练方案和饮食建议。", "#/terms", D.terms.length + " 个词条") +
       moduleCard("03", "学习路径", "五条路线,从入门到临场速查。读完一张自己打勾。", "#/paths", D.paths.length + " 条路径") +
-      moduleCard("04", "测验中心", "题对着知识点出,答错有解释,还会进错题本。也能玩一局比赛模拟。", "#/quiz", D.questions.length + " 道题") +
+      moduleCard("04", "测验中心", "题对着知识点出,答错有解释,还会进错题本;也能玩一局每局都不重样的比赛模拟。", "#/quiz", D.questions.length + " 道题") +
       moduleCard("05", "战术板", D.formations.length + " 个阵型、" + D.scenarios.length + " 个教学场景。圆点随便拖,位置名和球员名都能改,还能叫出一套对手站位逐点对位。", "#/tactics", D.formations.length + " 个阵型") +
       moduleCard("06", "关于与来源", "内容哪来的、有哪些免责、写错了去哪儿说。", "#/about", "必读") +
       "</section></div>";
