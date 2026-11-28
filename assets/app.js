@@ -93,6 +93,29 @@
 
   /* ---------- 卡片 ---------- */
 
+  /* 分类配色:只用在卡片左侧的色条和详情页的标签圆点上,不铺大面积。
+     色相拉开、饱和度压得很低——分类是帮眼睛定位的,不是装饰。 */
+  const CAT_TONE = {
+    "比赛基础": "#5b7c99",
+    "越位": "#b8830f",
+    "手球": "#c0583a",
+    "犯规与纪律": "#a8322d",
+    "定位球": "#2f7d6b",
+    "裁判与 VAR": "#6b5b95",
+    "技术动作": "#2f6f9e",
+    "位置角色": "#3a7d5c",
+    "阵型与战术": "#6b5b95",
+    "裁判判罚": "#a8322d",
+    "比赛组织": "#b06a1e",
+    "数据指标": "#2f7080",
+    "训练与体能": "#6d7f3a",
+    "球迷文化": "#a8477a"
+  };
+
+  function catTone(cat) {
+    return CAT_TONE[cat] || "transparent";
+  }
+
   function card(item) {
     const isRule = item.kind === "rule";
     const base = isRule ? "#/rules/" : "#/terms/";
@@ -103,7 +126,8 @@
     const f = !isRule && item.group === "阵型模板" ? formationForTerm(item.id) : null;
     const thumb = f ? '<div class="kcard-thumb">' + formationThumb(f, false) + "</div>" : "";
     return (
-      '<a class="kcard' + (f ? " kcard--thumb" : "") + '" href="' + base + item.id + '">' +
+      '<a class="kcard' + (f ? " kcard--thumb" : "") + '" href="' + base + item.id + '"' +
+      ' style="--cat:' + catTone(item.cat) + '">' +
       thumb +
       '<div class="kcard-top"><span class="' + badgeClass(item.level) + '">' + levelName(item.level) + "</span>" +
       "<span>" + esc(item.cat) + "</span></div>" +
@@ -398,7 +422,7 @@
       '<div class="detail-head">' +
       '<span class="' + badgeClass(r.level) + '">' + levelName(r.level) + "</span>" +
       "<h1>" + esc(r.title) + "</h1>" +
-      '<div class="meta-line">' + esc(r.cat) + " · 更新于 " + esc(r.updated) + " · 原创改写</div>" +
+      '<div class="meta-line"><span class="cat-tag" style="--cat:' + catTone(r.cat) + '">' + esc(r.cat) + "</span> · 更新于 " + esc(r.updated) + " · 原创改写</div>" +
       "</div>" +
       ruleFigure(r.id) +
       '<section class="block"><h2>定义</h2><p class="lead-p">' + esc(r.def) + "</p></section>" +
@@ -480,7 +504,7 @@
       '<div class="detail-head">' +
       '<span class="' + badgeClass(t.level) + '">' + levelName(t.level) + "</span>" +
       "<h1>" + esc(t.title) + "</h1>" +
-      '<div class="meta-line">' + esc(t.cat) + " · 术语卡</div>" +
+      '<div class="meta-line"><span class="cat-tag" style="--cat:' + catTone(t.cat) + '">' + esc(t.cat) + "</span> · 术语卡</div>" +
       "</div>" +
       '<section class="block"><h2>一句话定义</h2><p class="lead-p">' + esc(t.one) + "</p></section>" +
       '<section class="block"><h2>展开解释</h2><p>' + esc(t.detail) + "</p></section>" +
@@ -2638,7 +2662,8 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
-      "<li>2026-11-28 · 九十分钟改成随机:比赛局面由 9 个扩到 " + D.match.events.length + " 个,新增开局回传、掷界外球、造越位失手、门将出击、二点球、对手伤停、战术犯规、快发任意球、换人时机、争顶肘部、反击选向、禁区假摔、门将持球超时、角旗护球、VAR 回看、补时最后一攻。每局按上半场、下半场、收尾三段抽 9 件并按分钟排好,三个选项的排列每次也重排——同一个局面连玩两把不会一模一样。</li>" +
+      "<li>2026-11-28 · 画面改版:" + D.rules.length + " 条规则各配一张内联 SVG 图解(越位线、手球手臂、点球站位、人墙距离、VAR 四类、场地尺寸等),放在详情页标题下方;卡片左侧加一道分类色条,规则 6 类、术语 8 类各一色;首页 hero 下加一条球场带,四个数字改成四格仪表;章节标题加短横线;卡片悬停加一层淡阴影,换页淡入。</li>" +
+      "<li>2026-11-28 · 九十分钟改成按局势出题:局面由 9 个扩到 " + D.match.events.length + " 个,其中 8 个带条件——吃红牌才出「十个人怎么踢」,落后两球才出「要不要全线压上」,背了黄牌才出「还能不能放铲」。每题现抽现出,所以同样的选择顺序也会走出不同的比赛。</li>" +
       "<li>2026-11-28 · 阵型演示加「恢复站位」:进攻或防守演示跑完后,一键回到模板的原始站位,对手层一起收起,再点重新看一遍。</li>" +
       "<li>2026-11-28 · 战术板「显示对手」扩成三件事:一是对手阵型可选,8 个模板任意切换,不再写死 4-4-2;二是整体进退分回收、对峙、压上三档,一键看对手把防线推到哪;三是对位连线,给我方每个球员连一条虚线到最近的对手,并把身边最近的对手也在二十米开外的点用红圈标出来,一眼看出哪里是没人管的空当。控制条只在打开对手时出现,平时不占版面;这些状态连同阵型一起存在本机。</li>" +
       "<li>2026-11-28 · 比赛模拟(串联题):测验中心新增「九十分钟」,一场球分九个瞬间——开局逼抢、手球争议、越位、角球防守、补时任意球、体能下降、破坏单刀、点球、收尾。每题三个选择,各自改写比分、士气、体能与吃牌;终场给结果、纠正建议与逐条复盘,复盘里可跳到对应知识点。练的是临场判断,不是背定义。</li>" +
@@ -2762,6 +2787,27 @@
 
   /* ---------- 首页 ---------- */
 
+  /* 首页 hero 与内容之间的一条球场带:草皮 + 中线 + 中圈 + 四角旗弧。
+     纯装饰,但这个站讲的是足球,总得有一块球场出现。 */
+  function pitchBand() {
+    const arc = [
+      "M14 0A14 14 0 0 1 0 14",
+      "M1066 0A14 14 0 0 0 1080 14",
+      "M14 64A14 14 0 0 0 0 50",
+      "M1066 64A14 14 0 0 1 1080 50"
+    ].join(" ");
+    return '<div class="pitch-band" aria-hidden="true">' +
+      '<svg viewBox="0 0 1080 64" preserveAspectRatio="none">' +
+      '<rect width="1080" height="64" fill="var(--pitch)" />' +
+      '<g fill="none" stroke="var(--pitch-line)" stroke-width="1.5">' +
+      '<line x1="540" y1="0" x2="540" y2="64" />' +
+      '<ellipse cx="540" cy="32" rx="66" ry="30" />' +
+      '<path d="' + arc + '" />' +
+      "</g>" +
+      '<circle cx="540" cy="32" r="2.5" fill="var(--pitch-line)" />' +
+      "</svg></div>";
+  }
+
   function renderHome() {
     const seen = seenBook();
     const doneCount = Object.keys(seen).length;
@@ -2775,6 +2821,7 @@
       "</div>" +
       '<aside class="daily" id="daily" aria-label="每日一题"></aside>' +
       "</section>" +
+      pitchBand() +
       '<section class="stats">' +
       '<div class="stat"><b>' + D.rules.length + "</b><span>条规则卡片</span></div>" +
       '<div class="stat"><b>' + D.terms.length + "</b><span>个术语</span></div>" +

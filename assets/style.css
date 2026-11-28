@@ -182,18 +182,25 @@ h1, h2, h3, h4 { line-height: 1.3; }
 }
 
 .stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 32px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 48px;
+}
+
+.stat {
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 
 .stat b {
   display: block;
-  font-size: 24px;
+  font-size: 30px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -329,7 +336,7 @@ h1, h2, h3, h4 { line-height: 1.3; }
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  transition: border-color 0.16s ease, transform 0.16s ease;
+  transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
 }
 
 .module:hover {
@@ -712,7 +719,11 @@ h1, h2, h3, h4 { line-height: 1.3; }
   transition: border-color 0.16s ease, transform 0.16s ease;
 }
 
-.kcard:hover { border-color: var(--accent); transform: translateY(-2px); }
+.kcard:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(20, 24, 22, 0.07);
+}
 
 .kcard-top {
   display: flex;
@@ -1674,12 +1685,23 @@ h1, h2, h3, h4 { line-height: 1.3; }
 }
 
 /* 阵型选择器:每个模板配一张站位缩略图 */
+.sec-label::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
 .sec-label {
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-hint);
-  margin: 0 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  margin: 0 0 12px;
   font-weight: 600;
 }
 
@@ -2018,4 +2040,61 @@ h1, h2, h3, h4 { line-height: 1.3; }
   font-size: 12.5px;
   line-height: 1.7;
   color: var(--ink-hint);
+}
+
+/* 分类色条:卡片左侧一道 3px,加上详情页标题下的圆点,别的地方不用 */
+.kcard {
+  position: relative;
+  overflow: hidden;
+}
+
+.kcard::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--cat, transparent);
+  opacity: 0.9;
+}
+
+.cat-tag { white-space: nowrap; }
+
+.cat-tag::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--cat, var(--line-strong));
+  vertical-align: 1px;
+}
+
+/* 首页的球场带:hero 与内容之间的一条过渡 */
+.pitch-band {
+  margin: 0 0 36px;
+  height: 64px;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.pitch-band svg { display: block; width: 100%; height: 100%; }
+
+@media (max-width: 720px) {
+  .pitch-band { height: 56px; margin-bottom: 30px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 换页时轻微淡入,只动透明度——加 transform 会破坏术语页的 sticky 侧栏 */
+@keyframes pageIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.wrap { animation: pageIn 0.2s ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wrap { animation: none; }
 }
