@@ -650,9 +650,6 @@ main,
   .wrap { max-width: min(1400px, 94%); }
 }
 
-/* 纯文字页(关于本站)单独收窄:1400 的行长读起来太累 */
-.wrap--read { max-width: min(820px, 92%); }
-
 .lex {
   display: grid;
   grid-template-columns: 178px minmax(0, 1fr);
@@ -2146,17 +2143,96 @@ main,
 
 /* ---------- about ---------- */
 
-.prose { max-width: none; padding-bottom: 72px; }
-
-.prose h2 {
-  margin: 34px 0 10px;
-  font-size: 17px;
-  font-weight: 600;
+/* 版面宽了,正文摊成两栏:每栏六百多,16px 字号一行三十来字,正好 */
+.about-facts {
+  columns: 2;
+  column-gap: 56px;
+  padding-bottom: 8px;
 }
 
-.prose p, .prose li { font-size: 15px; color: var(--ink-soft); line-height: 1.78; }
+.about-facts .fact {
+  break-inside: avoid;
+  margin: 0 0 30px;
+}
 
-.prose ul { padding-left: 20px; }
+.about-facts h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.about-facts p,
+.about-facts li {
+  margin: 0;
+  font-size: 16px;
+  color: var(--ink-soft);
+  line-height: 1.8;
+}
+
+.about-facts ul { margin: 0; padding-left: 20px; }
+
+.about-facts li + li { margin-top: 4px; }
+
+/* 更新日志单独一节:两栏流水,日期做成小标签压在上方 */
+.changelog {
+  margin: 26px 0 72px;
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+}
+
+.changelog-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.changelog-head h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.changelog-head span { font-size: 12.5px; color: var(--ink-hint); }
+
+.log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  columns: 2;
+  column-gap: 56px;
+}
+
+.log li {
+  break-inside: avoid;
+  padding: 13px 0;
+  border-bottom: 1px dashed var(--line-strong);
+  font-size: 14.5px;
+  line-height: 1.78;
+  color: var(--ink-soft);
+}
+
+.log-date {
+  margin-right: 2px;
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink-hint);
+  font-variant-numeric: tabular-nums;
+}
+
+.log-date::after {
+  content: "·";
+  margin: 0 4px 0 6px;
+  color: var(--line-strong);
+}
+
+@media (max-width: 1080px) {
+  .about-facts,
+  .log { columns: 1; }
+}
 
 /* ---------- footer ---------- */
 
