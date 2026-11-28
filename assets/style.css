@@ -451,16 +451,6 @@ h1, h2, h3, h4 { line-height: 1.3; }
 
 /* ---------- filters ---------- */
 
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 0 24px;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 28px;
-}
-
 .chips {
   display: flex;
   flex-wrap: wrap;

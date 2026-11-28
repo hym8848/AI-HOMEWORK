@@ -280,38 +280,33 @@
 
     const title = isRule ? "规则百科" : "术语词典";
     const sub = isRule
-      ? "共 " + D.rules.length + " 条,越位、手球、犯规、VAR 都有。每条先讲场上发生了什么,再说裁判凭什么这么判,末尾几道小题。"
+      ? "共 " + D.rules.length + " 条,越位、手球、犯规、VAR 都有。先看场上发生了什么,再看裁判凭什么这么判,末尾几道小题。要查哪一条,点左边的类别。"
       : "共 " + D.terms.length + " 条,看球、踢球时听到的说法都在这儿。要查哪一条,直接点左边的类别。另有 " +
         D.terms.filter(function (t) { return t.training; }).length +
         " 个位置角色附训练方案与饮食建议。";
 
-    /* 术语页的类别是竖排的,右侧带条数;规则页横排,只放名字 */
+    /* 类别竖排在左,右侧标条数 */
     const catChips = cats
       .map(function (c) {
         const cnt = c === "全部" ? source.length : source.filter(function (x) { return x.cat === c; }).length;
         return '<button class="chip' + (c === state.cat ? " is-on" : "") + '" data-cat="' + esc(c) + '">' +
-          "<span>" + esc(c) + "</span>" + (isRule ? "" : '<span class="lex-n">' + cnt + "</span>") + "</button>";
+          "<span>" + esc(c) + "</span>" + '<span class="lex-n">' + cnt + "</span></button>";
       })
       .join("");
     const lvChips = LV.map((x) => '<button class="chip' + (x[0] === state.level ? " is-on" : "") + '" data-lv="' + x[0] + '">' + x[1] + "</button>").join("");
     const searchInput = '<input class="search" id="q-input" type="search" value="' + esc(state.q) + '" placeholder="搜索' + (isRule ? "规则" : "术语") + '…">';
 
-    /* 规则页:筛选横排在上方。术语页:类别与难度竖排在左,搜索与条目在右。 */
-    app.innerHTML = isRule
-      ? '<div class="wrap"><div class="page-head"><h1>' + title + "</h1>" +
-        '<p class="page-sub">' + sub + "</p></div>" +
-        '<div class="filters"><div class="chips" id="cat-chips">' + catChips + "</div>" + searchInput + "</div>" +
-        '<div class="chips" style="margin-bottom:20px" id="lv-chips">' + lvChips + "</div>" +
-        '<div id="grid"></div></div>'
-      : '<div class="wrap wrap--wide"><div class="page-head"><h1>' + title + "</h1>" +
-        '<p class="page-sub">' + sub + "</p></div>" +
-        '<div class="lex"><aside class="lex-side">' +
-        '<div class="lex-k">类别</div><div class="lex-cats" id="cat-chips">' + catChips + "</div>" +
-        '<div class="lex-k">难度</div><div class="lex-cats lex-cats--lv" id="lv-chips">' + lvChips + "</div>" +
-        "</aside>" +
-        '<div class="lex-main"><div class="lex-search">' + searchInput + "</div>" +
-        '<div id="grid"></div></div>' +
-        "</div></div>";
+    /* 两个列表页同一套布局:类别与难度竖排在左,搜索与条目在右。
+       窄屏(≤900px)左侧退回正文上方的一排横向筛选。 */
+    app.innerHTML = '<div class="wrap wrap--wide"><div class="page-head"><h1>' + title + "</h1>" +
+      '<p class="page-sub">' + sub + "</p></div>" +
+      '<div class="lex"><aside class="lex-side">' +
+      '<div class="lex-k">类别</div><div class="lex-cats" id="cat-chips">' + catChips + "</div>" +
+      '<div class="lex-k">难度</div><div class="lex-cats lex-cats--lv" id="lv-chips">' + lvChips + "</div>" +
+      "</aside>" +
+      '<div class="lex-main"><div class="lex-search">' + searchInput + "</div>" +
+      '<div id="grid"></div></div>' +
+      "</div></div>";
 
     const grid = app.querySelector("#grid");
 
@@ -2746,6 +2741,7 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-28 · 规则百科改成和术语词典一样的双栏:类别与难度竖排在左、各带条数,搜索框和卡片在右。窄屏下左侧退回页面顶部的一排横向按钮。</li>" +
       "<li>2026-11-28 · 详情页加页内目录:右侧一栏列出这一页的所有小节,跟着滚动走,读到哪一节就亮哪一条,点一下直接跳过去;手机宽度下收成正文上方一行小标签,横着滑。规则页与术语页都有。</li>" +
       "<li>2026-11-28 · 画面改版:" + D.rules.length + " 条规则各配一张内联 SVG 图解(越位线、手球手臂、点球站位、人墙距离、VAR 四类、场地尺寸等),放在详情页标题下方;卡片左侧加一道分类色条,规则 6 类、术语 8 类各一色;首页 hero 下加一条球场带,四个数字改成四格仪表;章节标题加短横线;卡片悬停加一层淡阴影,换页淡入。</li>" +
       "<li>2026-11-28 · 九十分钟改成按局势出题:局面由 9 个扩到 " + D.match.events.length + " 个,其中 8 个带条件——吃红牌才出「十个人怎么踢」,落后两球才出「要不要全线压上」,背了黄牌才出「还能不能放铲」。每题现抽现出,所以同样的选择顺序也会走出不同的比赛。</li>" +
