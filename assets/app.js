@@ -411,13 +411,93 @@
     return links.length ? '<div class="link-chips">' + links.join("") + "</div>" : '<p class="meta-line">暂无关联条目。</p>';
   }
 
+  /* ---------- 页内目录 ---------- */
+
+  /* 上一个页面的滚动监听要拆掉,不然它会一直跟着新页面算位置 */
+  let tocBound = null;
+
+  function stopToc() {
+    if (tocBound) {
+      window.removeEventListener("scroll", tocBound);
+      tocBound = null;
+    }
+  }
+
+  /* 目录直接从正文的各个 .block 里长出来:标题就是条目,不用另写一份清单。
+     标题里带「·」的取前半段(「随堂小测 · 3 题」→「随堂小测」)。 */
+  function mountToc(article, nav) {
+    stopToc();
+    if (!article || !nav) return;
+    const blocks = Array.prototype.slice.call(article.querySelectorAll(".block"));
+    const items = [];
+    blocks.forEach(function (b, i) {
+      const h = b.querySelector("h2");
+      if (!h) return;
+      const id = "sec-" + i;
+      b.id = id;
+      items.push({ id: id, label: (h.textContent || "").split("·")[0].trim() });
+    });
+    /* 只有两三节的页面没必要挂目录 */
+    if (items.length < 3) {
+      nav.parentNode && nav.parentNode.removeChild(nav);
+      return;
+    }
+
+    nav.innerHTML =
+      '<p class="toc-head">本页</p><ol class="toc-list">' +
+      items
+        .map(function (it) {
+          return '<li><button type="button" class="toc-link" data-t="' + it.id + '">' + esc(it.label) + "</button></li>";
+        })
+        .join("") +
+      "</ol>";
+
+    const links = Array.prototype.slice.call(nav.querySelectorAll(".toc-link"));
+    const targets = items.map(function (it) {
+      return article.querySelector("#" + it.id);
+    });
+
+    function sync() {
+      let cur = 0;
+      targets.forEach(function (t, i) {
+        if (t && t.getBoundingClientRect().top <= 100) cur = i;
+      });
+      /* 滚到底时最后一条高亮:最后几节往往挤在屏幕下半,顶部判断会漏掉 */
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+        cur = targets.length - 1;
+      }
+      links.forEach(function (a, i) {
+        a.classList.toggle("is-on", i === cur);
+      });
+    }
+
+    links.forEach(function (a) {
+      a.addEventListener("click", function () {
+        const el = article.querySelector("#" + a.getAttribute("data-t"));
+        if (!el) return;
+        /* 留出顶部固定栏的高度,不然跳过去标题会被盖住。
+           这里不立刻 sync:滚动是平滑的,现在算位置会把高亮打回原处,
+           交给滚动过程中的 scroll 事件去跟。 */
+        window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 92));
+      });
+    });
+
+    /* 直接算,不做防抖:一个页面最多十来个小节,
+       每次滚动就是十几次 getBoundingClientRect,比定时器省心也准 */
+    tocBound = sync;
+    window.addEventListener("scroll", tocBound, { passive: true });
+    sync();
+  }
+
   function renderRule(id) {
     const r = pool[id];
     if (!r) return renderNotFound();
     markSeen(id);
     const qs = questionsFor(id);
     app.innerHTML =
-      '<div class="wrap"><article class="detail">' +
+      '<div class="wrap wrap--wide"><div class="doc">' +
+      '<nav class="toc" aria-label="页内目录"></nav>' +
+      '<article class="detail">' +
       '<a class="back" href="' + esc(backHref("rule")) + '">← 规则百科</a>' +
       '<div class="detail-head">' +
       '<span class="' + badgeClass(r.level) + '">' + levelName(r.level) + "</span>" +
@@ -434,8 +514,9 @@
       '<section class="block"><h2>常见误区</h2><div class="panel panel--warn"><p>' + esc(r.mistakes) + "</p></div></section>" +
       '<section class="block"><h2>关联</h2>' + relatedLinks(r) + "</section>" +
       (qs.length ? '<section class="block"><h2>随堂小测 · ' + qs.length + " 题</h2><div id=\"inline-quiz\"></div></section>" : "") +
-      "</article></div>";
+      "</article></div></div>";
 
+    mountToc(app.querySelector(".detail"), app.querySelector(".toc"));
     if (qs.length) mountQuiz(app.querySelector("#inline-quiz"), qs, {});
   }
 
@@ -499,7 +580,9 @@
     const trainHtml = trainingHtml(t);
     const dietHtml = dietHtmlOf(t);
     app.innerHTML =
-      '<div class="wrap"><article class="detail">' +
+      '<div class="wrap wrap--wide"><div class="doc">' +
+      '<nav class="toc" aria-label="页内目录"></nav>' +
+      '<article class="detail">' +
       '<a class="back" href="' + esc(backHref("term")) + '">← 术语词典</a>' +
       '<div class="detail-head">' +
       '<span class="' + badgeClass(t.level) + '">' + levelName(t.level) + "</span>" +
@@ -517,8 +600,9 @@
       dietHtml +
       '<section class="block"><h2>关联' + (ruleLinks.length ? " · 含相关规则" : "") + "</h2>" + relatedLinks(t) + "</section>" +
       (qs.length ? '<section class="block"><h2>随堂小测 · ' + qs.length + " 题</h2><div id=\"inline-quiz\"></div></section>" : "") +
-      "</article></div>";
+      "</article></div></div>";
 
+    mountToc(app.querySelector(".detail"), app.querySelector(".toc"));
     if (qs.length) mountQuiz(app.querySelector("#inline-quiz"), qs, {});
     bindDemos();
   }
@@ -2662,6 +2746,7 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-28 · 详情页加页内目录:右侧一栏列出这一页的所有小节,跟着滚动走,读到哪一节就亮哪一条,点一下直接跳过去;手机宽度下收成正文上方一行小标签,横着滑。规则页与术语页都有。</li>" +
       "<li>2026-11-28 · 画面改版:" + D.rules.length + " 条规则各配一张内联 SVG 图解(越位线、手球手臂、点球站位、人墙距离、VAR 四类、场地尺寸等),放在详情页标题下方;卡片左侧加一道分类色条,规则 6 类、术语 8 类各一色;首页 hero 下加一条球场带,四个数字改成四格仪表;章节标题加短横线;卡片悬停加一层淡阴影,换页淡入。</li>" +
       "<li>2026-11-28 · 九十分钟改成按局势出题:局面由 9 个扩到 " + D.match.events.length + " 个,其中 8 个带条件——吃红牌才出「十个人怎么踢」,落后两球才出「要不要全线压上」,背了黄牌才出「还能不能放铲」。每题现抽现出,所以同样的选择顺序也会走出不同的比赛。</li>" +
       "<li>2026-11-28 · 阵型演示加「恢复站位」:进攻或防守演示跑完后,一键回到模板的原始站位,对手层一起收起,再点重新看一遍。</li>" +
@@ -2869,6 +2954,7 @@
 
   function render() {
     stopDemo();
+    stopToc();
     const { seg } = parseHash();
     const head = seg[0] || "";
     const id = seg[1];

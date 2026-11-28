@@ -2098,3 +2098,110 @@ h1, h2, h3, h4 { line-height: 1.3; }
 @media (prefers-reduced-motion: reduce) {
   .wrap { animation: none; }
 }
+
+/* ---------- 详情页页内目录 ---------- */
+
+/* 正文保持 720,旁边留一列给目录;整体居中,两边留白对称 */
+.doc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 196px;
+  gap: 44px;
+  max-width: 960px;
+  margin: 0 auto;
+  align-items: start;
+}
+
+.doc > .detail {
+  grid-column: 1;
+  grid-row: 1;
+  max-width: none;
+}
+
+.toc {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: 84px;
+  padding: 19px 0 40px;
+}
+
+.toc-head {
+  margin: 0 0 10px;
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  color: var(--ink-hint);
+}
+
+.toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid var(--line);
+}
+
+.toc-link {
+  display: block;
+  width: 100%;
+  margin-left: -1px;
+  padding: 5px 0 5px 12px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-hint);
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+
+.toc-link:hover { color: var(--ink); }
+
+.toc-link.is-on {
+  color: var(--accent);
+  border-left-color: var(--accent);
+  font-weight: 600;
+}
+
+/* 窄屏:目录退成正文上方一行小标签,横着滑 */
+@media (max-width: 1079px) {
+  .doc { display: block; max-width: none; }
+
+  .toc {
+    position: static;
+    padding: 24px 0 0;
+  }
+
+  .toc-head { display: none; }
+
+  .toc-list {
+    display: flex;
+    gap: 8px;
+    border-left: 0;
+    padding-bottom: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .toc-list::-webkit-scrollbar { display: none; }
+
+  .toc-list li { flex: none; }
+
+  .toc-link {
+    width: auto;
+    margin-left: 0;
+    padding: 5px 11px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .toc-link.is-on {
+    border-color: var(--accent);
+    background: var(--surface);
+  }
+
+  .doc > .detail { padding-top: 22px; }
+}
