@@ -2741,6 +2741,7 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-28 · 首页换了一层视觉:标题后面铺开整幅球场底纹(中线、中圈、两侧禁区弧、角旗弧,加一层斜向草茬),左右两侧的留白不再空着;左栏补了三个入口——随机一条规则、错题本或十道题、打开战术板——和一条全站阅读进度;六个模块卡各配一个线性图标。</li>" +
       "<li>2026-11-28 · 规则百科改成和术语词典一样的双栏:类别与难度竖排在左、各带条数,搜索框和卡片在右。窄屏下左侧退回页面顶部的一排横向按钮。</li>" +
       "<li>2026-11-28 · 详情页加页内目录:右侧一栏列出这一页的所有小节,跟着滚动走,读到哪一节就亮哪一条,点一下直接跳过去;手机宽度下收成正文上方一行小标签,横着滑。规则页与术语页都有。</li>" +
       "<li>2026-11-28 · 画面改版:" + D.rules.length + " 条规则各配一张内联 SVG 图解(越位线、手球手臂、点球站位、人墙距离、VAR 四类、场地尺寸等),放在详情页标题下方;卡片左侧加一道分类色条,规则 6 类、术语 8 类各一色;首页 hero 下加一条球场带,四个数字改成四格仪表;章节标题加短横线;卡片悬停加一层淡阴影,换页淡入。</li>" +
@@ -2893,15 +2894,18 @@
     const seen = seenBook();
     const doneCount = Object.keys(seen).length;
     app.innerHTML =
-      '<div class="wrap">' +
-      '<section class="hero">' +
+      '<div class="hero-band">' + heroBg() +
+      '<div class="wrap"><section class="hero">' +
       '<div class="hero-copy">' +
       '<p class="eyebrow">原创足球规则与术语学习站</p>' +
       "<h1>条文很短,球场很长。</h1>" +
       '<p class="hero-sub">一条规则配一个场面:场上发生了什么,裁判凭什么这么判。顺读、单查都行;看完有题,阵型还能在战术板上拖开看。</p>' +
+      heroActs() +
+      heroProg() +
       "</div>" +
       '<aside class="daily" id="daily" aria-label="每日一题"></aside>' +
-      "</section>" +
+      "</section></div></div>" +
+      '<div class="wrap">' +
       pitchBand() +
       '<section class="stats">' +
       '<div class="stat"><b>' + D.rules.length + "</b><span>条规则卡片</span></div>" +
@@ -2910,21 +2914,92 @@
       '<div class="stat"><b>' + doneCount + "</b><span>你已读过的卡片</span></div>" +
       "</section>" +
       '<section class="modules">' +
-      moduleCard("01", "规则百科", "越位、手球、犯规、红黄牌、VAR。先看场面,再看判罚依据,末尾几道题。", "#/rules", D.rules.length + " 张卡片") +
-      moduleCard("02", "术语词典", "看球、踢球时听到的说法都在这。19 个位置另附训练方案和饮食建议。", "#/terms", D.terms.length + " 个词条") +
-      moduleCard("03", "学习路径", "五条路线,从入门到临场速查。读完一张自己打勾。", "#/paths", D.paths.length + " 条路径") +
-      moduleCard("04", "测验中心", "题对着知识点出,答错有解释,还会进错题本;也能玩一局每局都不重样的比赛模拟。", "#/quiz", D.questions.length + " 道题") +
-      moduleCard("05", "战术板", D.formations.length + " 个阵型、" + D.scenarios.length + " 个教学场景。圆点随便拖,位置名和球员名都能改,还能叫出一套对手站位逐点对位。", "#/tactics", D.formations.length + " 个阵型") +
-      moduleCard("06", "关于与来源", "内容哪来的、有哪些免责、写错了去哪儿说。", "#/about", "必读") +
+      moduleCard("01", "规则百科", "越位、手球、犯规、红黄牌、VAR。先看场面,再看判罚依据,末尾几道题。", "#/rules", D.rules.length + " 张卡片", "rules") +
+      moduleCard("02", "术语词典", "看球、踢球时听到的说法都在这。19 个位置另附训练方案和饮食建议。", "#/terms", D.terms.length + " 个词条", "terms") +
+      moduleCard("03", "学习路径", "五条路线,从入门到临场速查。读完一张自己打勾。", "#/paths", D.paths.length + " 条路径", "paths") +
+      moduleCard("04", "测验中心", "题对着知识点出,答错有解释,还会进错题本;也能玩一局每局都不重样的比赛模拟。", "#/quiz", D.questions.length + " 道题", "quiz") +
+      moduleCard("05", "战术板", D.formations.length + " 个阵型、" + D.scenarios.length + " 个教学场景。圆点随便拖,位置名和球员名都能改,还能叫出一套对手站位逐点对位。", "#/tactics", D.formations.length + " 个阵型", "tactics") +
+      moduleCard("06", "关于与来源", "内容哪来的、有哪些免责、写错了去哪儿说。", "#/about", "必读", "about") +
       "</section></div>";
 
     paintDaily();
   }
 
-  function moduleCard(idx, title, desc, href, meta) {
+  /* ---------- 线性图标 ---------- */
+
+  /* 24 格、1.6 描边,颜色跟随 currentColor,所以明暗主题都自适应 */
+  const ICON_PATHS = {
+    rules: '<path d="M6.5 3.5h10a2 2 0 0 1 2 2v15h-12a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><path d="M8.5 8h6M8.5 11.8h6M8.5 15.6h3.5"/>',
+    terms: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.2 15.4l2.8-6.8 2.8 6.8"/><path d="M10.4 13.1h3.2"/>',
+    paths: '<path d="M4.2 18.4l5.4-6 4 2.6 6.2-8.6"/><circle cx="4.2" cy="18.4" r="1.7"/><circle cx="19.8" cy="6.4" r="1.7"/>',
+    quiz: '<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8.2 12.2l2.7 2.7 4.9-5.1"/>',
+    tactics: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M12 5v14"/><circle cx="12" cy="12" r="3"/>',
+    about: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11.4V17"/><path d="M12 8.2v.01"/>',
+    dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.6" cy="8.6" r="1.1"/><circle cx="15.4" cy="15.4" r="1.1"/><circle cx="12" cy="12" r="1.1"/>',
+    flag: '<path d="M6 21V4"/><path d="M6 5h10l-1.8 3.6L16 12H6"/>'
+  };
+
+  function icon(name, size) {
+    const d = size || 22;
+    return '<svg class="ico" viewBox="0 0 24 24" width="' + d + '" height="' + d +
+      '" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      (ICON_PATHS[name] || "") + "</svg>";
+  }
+
+  /* ---------- 首页 hero ---------- */
+
+  /* 全宽球场底纹:中线、中圈、两侧禁区弧、四个角旗弧,再加一层草纹横线。
+     宽度铺满视口,内容仍在 .wrap 里居中,所以左右留白变成了背景而不是空白。 */
+  function heroBg() {
+    return (
+      '<div class="hero-bg" aria-hidden="true">' +
+      '<svg viewBox="0 0 1440 520" preserveAspectRatio="xMidYMid slice">' +
+      '<g stroke="var(--hero-line)" fill="none" stroke-width="1.5">' +
+      '<line x1="720" y1="0" x2="720" y2="520" stroke-width="1.8"/>' +
+      '<ellipse cx="720" cy="260" rx="132" ry="126" stroke-opacity="0.62"/>' +
+      '<circle cx="720" cy="260" r="3.2" fill="var(--hero-line)" stroke="none"/>' +
+      '<path d="M0 116 Q88 260 0 404"/>' +
+      '<path d="M1440 116 Q1352 260 1440 404"/>' +
+      '<path d="M0 26 A26 26 0 0 1 26 0"/>' +
+      '<path d="M1414 0 A26 26 0 0 1 1440 26"/>' +
+      '<path d="M0 494 A26 26 0 0 0 26 520"/>' +
+      '<path d="M1414 520 A26 26 0 0 0 1440 494"/>' +
+      "</g></svg></div>"
+    );
+  }
+
+  /* 左栏底部的三个入口:填掉两栏高度差,同时把最常用的下一步摆到首屏 */
+  function heroActs() {
+    const wrong = wrongBook();
+    const pick = D.rules[dailySeed().seed % D.rules.length] || D.rules[0];
+    const quizText = wrong.length ? "错题本 · " + wrong.length + " 题" : "先做十道题";
+    return (
+      '<div class="hero-acts">' +
+      '<a class="ha ha--main" href="#/rules/' + pick.id + '">' + icon("dice", 15) + "随机一条规则</a>" +
+      '<a class="ha" href="#/quiz">' + icon("quiz", 15) + quizText + "</a>" +
+      '<a class="ha" href="#/tactics">' + icon("tactics", 15) + "打开战术板</a>" +
+      "</div>"
+    );
+  }
+
+  /* 入口下面一条全站进度:填掉两栏剩余的高度差,也给个"读完"的目标 */
+  function heroProg() {
+    const total = D.rules.length + D.terms.length;
+    const done = Object.keys(seenBook()).length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    return (
+      '<div class="hero-prog">' +
+      '<span class="hp-t">已读 <b>' + done + "</b> / " + total + " 个知识点</span>" +
+      '<span class="hp-bar"><i style="width:' + pct + '%"></i></span>' +
+      '<span class="hp-p">' + pct + "%</span></div>"
+    );
+  }
+
+  function moduleCard(idx, title, desc, href, meta, ic) {
     return (
       '<a class="module" href="' + href + '">' +
-      '<span class="module-idx">' + idx + "</span>" +
+      '<span class="module-head"><span class="module-ico">' + icon(ic, 22) + '</span>' +
+      '<span class="module-idx">' + idx + "</span></span>" +
       "<h2>" + esc(title) + "</h2>" +
       "<p>" + esc(desc) + "</p>" +
       '<span class="module-meta">' + esc(meta) + "</span></a>"
