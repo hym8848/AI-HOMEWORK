@@ -2834,6 +2834,7 @@
       '<section class="fact"><h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p></section>' +
       "</div>" +
       '<section class="changelog"><div class="changelog-head"><h2>更新日志</h2><span>按时间倒序</span></div><ul class="log">' +
+      "<li>2026-11-28 · 整体降密度:背景草茬间距 30→52px、透明度减半,中圈再淡一档,两侧禁区弧去掉;卡片最小宽 260→300(1440 屏从 4 列变 3 列)、卡片间距 14→18;页头留白 56/28→72/36;首页四个统计方块收成一行细字,hero 下面那条绿色球场带删掉(背景里已经有一块球场);关于页的更新日志默认只露最近 8 条,剩下的点「展开全部」再看。</li>" +
       "<li>2026-11-28 · 关于页也铺开了:不再收在 820 宽的正文栏里,改成整幅两栏——内容原则、免责声明、数据与更新、纠错、隐私分两栏并排,更新日志单独成节、两栏流水、条目之间加虚线分隔;正文字号 15→16、行高 1.8,小节标题 17→19。</li>" +
       "<li>2026-11-28 · 背景铺满全站:球场底纹(中线、中圈、两侧禁区弧、四角旗弧加斜向草茬)从首页 hero 里搬出来,做成固定不动的整屏背景层,规则、术语、路径、测验、战术板、详情页都共用同一张,往下翻也不会只剩上半截;首页左右两块同时加宽(右栏 336→480、副标题 54→64 字),中间那条过道收窄一半。</li>" +
       "<li>2026-11-28 · 修错题本不刷新:以前错题本的数字是进测验页时拍的快照,做完题点「看结果」,chip 上的数还是旧的,点进去还会说「这一组暂时没有题目」。现在错题本只走一个入口读写,页面上所有「错题本 N」都直接跟着数据走;结果页会把这一组错的题逐条列出来、标出对应知识点,并给一个「只练错这几题」的按钮;错题按最近答错时间排,每题还记了错过几次。</li>" +
@@ -2869,7 +2870,9 @@
       "<li>2026-11-27 · 术语扩至 " + D.terms.length + " 条:新增训练与体能(热身、周期化、敏捷训练、核心力量、恢复)、球迷文化(德比、死忠看台、TIFO、客场文化)、比赛组织与数据指标补充,同步新增 24 道配套题。</li>" +
       "<li>2026-11-27 · 规则扩至 " + D.rules.length + " 条:补入场地球场、人数换人、死球活球、DOGSO、严重犯规、裁判权限、VAR 流程、点球大战、任意球执行、官员判罚;学习路径增至 " + D.paths.length + " 条。</li>" +
       "<li>2026-11 · 站点上线:首发 10 张规则卡、36 张术语卡、40 道题、2 条学习路径、4 个阵型模板、2 个战术教学场景。</li>" +
-      "</ul></section></div>";
+      "</ul>" +
+      '<button class="log-more" id="log-more" type="button"></button>' +
+      "</section></div>";
 
     /* 日志条目在数据里固定写成「日期 · 正文」,渲染后再把日期单独包一层,方便上色 */
     const log = app.querySelector(".log");
@@ -2878,6 +2881,19 @@
         /<li>(\d{4}-\d{2}(?:-\d{2})?) · /g,
         '<li><span class="log-date">$1</span> '
       );
+    }
+
+    /* 默认只露 8 条,按钮展开全部 */
+    const more = app.querySelector("#log-more");
+    const total = log ? log.querySelectorAll("li").length : 0;
+    if (more && total > 8) {
+      more.textContent = "展开全部 " + total + " 条";
+      more.addEventListener("click", function () {
+        const open = log.classList.toggle("is-open");
+        more.textContent = open ? "收起" : "展开全部 " + total + " 条";
+      });
+    } else if (more) {
+      more.remove();
     }
   }
 
@@ -2977,27 +2993,6 @@
 
   /* ---------- 首页 ---------- */
 
-  /* 首页 hero 与内容之间的一条球场带:草皮 + 中线 + 中圈 + 四角旗弧。
-     纯装饰,但这个站讲的是足球,总得有一块球场出现。 */
-  function pitchBand() {
-    const arc = [
-      "M14 0A14 14 0 0 1 0 14",
-      "M1066 0A14 14 0 0 0 1080 14",
-      "M14 64A14 14 0 0 0 0 50",
-      "M1066 64A14 14 0 0 1 1080 50"
-    ].join(" ");
-    return '<div class="pitch-band" aria-hidden="true">' +
-      '<svg viewBox="0 0 1080 64" preserveAspectRatio="none">' +
-      '<rect width="1080" height="64" fill="var(--pitch)" />' +
-      '<g fill="none" stroke="var(--pitch-line)" stroke-width="1.5">' +
-      '<line x1="540" y1="0" x2="540" y2="64" />' +
-      '<ellipse cx="540" cy="32" rx="66" ry="30" />' +
-      '<path d="' + arc + '" />' +
-      "</g>" +
-      '<circle cx="540" cy="32" r="2.5" fill="var(--pitch-line)" />' +
-      "</svg></div>";
-  }
-
   function renderHome() {
     const seen = seenBook();
     const doneCount = Object.keys(seen).length;
@@ -3013,13 +3008,12 @@
       '<aside class="daily" id="daily" aria-label="每日一题"></aside>' +
       "</section></div>" +
       '<div class="wrap wrap--home">' +
-      pitchBand() +
-      '<section class="stats">' +
-      '<div class="stat"><b>' + D.rules.length + "</b><span>条规则卡片</span></div>" +
-      '<div class="stat"><b>' + D.terms.length + "</b><span>个术语</span></div>" +
-      '<div class="stat"><b>' + D.questions.length + "</b><span>道练习题</span></div>" +
-      '<div class="stat"><b>' + doneCount + "</b><span>你已读过的卡片</span></div>" +
-      "</section>" +
+      '<p class="stat-line">' +
+      '<span class="si"><b>' + D.rules.length + "</b> 条规则</span>" +
+      '<span class="si"><b>' + D.terms.length + "</b> 个术语</span>" +
+      '<span class="si"><b>' + D.questions.length + "</b> 道练习题</span>" +
+      '<span class="si">你已读过 <b>' + doneCount + "</b> 个知识点</span>" +
+      "</p>" +
       '<section class="modules">' +
       moduleCard("01", "规则百科", "越位、手球、犯规、红黄牌、VAR。先看场面,再看判罚依据,末尾几道题。", "#/rules", D.rules.length + " 张卡片", "rules") +
       moduleCard("02", "术语词典", "看球、踢球时听到的说法都在这。19 个位置另附训练方案和饮食建议。", "#/terms", D.terms.length + " 个词条", "terms") +
@@ -3064,10 +3058,8 @@
       '<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">' +
       '<g stroke="var(--hero-line)" fill="none" stroke-width="1.5">' +
       '<line x1="720" y1="0" x2="720" y2="900" stroke-width="1.8"/>' +
-      '<ellipse cx="720" cy="268" rx="108" ry="104" stroke-opacity="0.5"/>' +
+      '<ellipse cx="720" cy="268" rx="108" ry="104" stroke-opacity="0.35"/>' +
       '<circle cx="720" cy="268" r="3.2" fill="var(--hero-line)" stroke="none"/>' +
-      '<path d="M0 156 Q104 268 0 380"/>' +
-      '<path d="M1440 156 Q1336 268 1440 380"/>' +
       '<path d="M0 26 A26 26 0 0 1 26 0"/>' +
       '<path d="M1414 0 A26 26 0 0 1 1440 26"/>' +
       '<path d="M0 874 A26 26 0 0 0 26 900"/>' +

@@ -21,8 +21,8 @@
   --no-ink: #9c2b26;
   --pitch: #e8ede6;
   --pitch-line: #c3cec0;
-  --hero-line: rgba(15, 110, 86, 0.075);
-  --hero-tex: rgba(15, 110, 86, 0.042);
+  --hero-line: rgba(15, 110, 86, 0.045);
+  --hero-tex: rgba(15, 110, 86, 0.022);
   --tex: rgba(26, 26, 25, 0.022);
   --home: #1a6f8f;
   --away: #b8543a;
@@ -57,8 +57,8 @@
     --no-ink: #f0a5a0;
     --pitch: #1d2621;
     --pitch-line: #3a4a41;
-    --hero-line: rgba(93, 202, 165, 0.125);
-    --hero-tex: rgba(93, 202, 165, 0.05);
+    --hero-line: rgba(93, 202, 165, 0.075);
+    --hero-tex: rgba(93, 202, 165, 0.028);
     --tex: rgba(240, 239, 234, 0.028);
     --home: #74c4e0;
     --away: #e08a6e;
@@ -168,8 +168,8 @@ h1, h2, h3, h4 { line-height: 1.3; }
 .bg .hero-bg {
   position: absolute;
   inset: 0;
-  /* 斜向草茬:比均匀横线更像草皮,也不会读成信纸 */
-  background-image: repeating-linear-gradient(102deg, transparent 0 30px, var(--hero-tex) 30px 31px);
+  /* 斜向草茬:间距拉到 52px、alpha 减半,铺满全屏后也不再抢文字 */
+  background-image: repeating-linear-gradient(102deg, transparent 0 51px, var(--hero-tex) 51px 52px);
 }
 
 .bg svg { display: block; width: 100%; height: 100%; }
@@ -287,31 +287,39 @@ main,
   max-width: 64ch;
 }
 
-.stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0 0 48px;
-}
-
-.stat {
-  padding: 16px 18px;
-  background-color: var(--surface);
-  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--tex) 6px 7px);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
-.stat b {
-  display: block;
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
+/* 首页一条细统计:原来四格方块,信息一样多,占的版面少一半 */
+.stat-line {
+  margin: 0 0 44px;
+  font-size: 13.5px;
+  color: var(--ink-hint);
   font-variant-numeric: tabular-nums;
 }
 
-.stat span { font-size: 13px; color: var(--ink-hint); }
+.stat-line b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* 每段整体换行,不把「个知识点」拆成两行 */
+.stat-line .si { white-space: nowrap; }
+
+.stat-line .si + .si::before {
+  content: "·";
+  margin: 0 8px;
+  color: var(--line-strong);
+}
+
+/* 手机上排成 2×2:一行挤三段会把「·」甩到下一行行首 */
+@media (max-width: 620px) {
+  .stat-line {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 12px;
+  }
+
+  .stat-line .si + .si::before { content: none; }
+}
 
 /* ---------- 每日一题 ---------- */
 
@@ -428,8 +436,6 @@ main,
   }
 
   .hero h1 { font-size: 56px; }
-
-  .stat b { font-size: 34px; }
 }
 
 /* 窄屏:每日一题挪到标题下方 */
@@ -444,7 +450,7 @@ main,
 .modules {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 18px;
   margin-bottom: 72px;
 }
 
@@ -518,7 +524,7 @@ main,
 
 /* ---------- page head ---------- */
 
-.page-head { padding: 56px 0 28px; }
+.page-head { padding: 72px 0 36px; }
 
 .page-head h1 {
   margin: 0 0 10px;
@@ -749,8 +755,9 @@ main,
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 18px;
+  max-width: 1200px;
 }
 
 /* 同类型集中:每个二级分组一个小节 */
@@ -2206,6 +2213,27 @@ main,
   column-gap: 56px;
 }
 
+/* 默认只露最近 8 条,剩下的点按钮再看:整页三十多条铺开太压人 */
+.log:not(.is-open) li:nth-child(n+9) { display: none; }
+
+.log-more {
+  margin-top: 20px;
+  padding: 7px 16px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink-soft);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.log-more:hover {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
 .log li {
   break-inside: avoid;
   padding: 13px 0;
@@ -2255,8 +2283,6 @@ main,
   .hero { padding: 48px 0 40px; }
   .hero h1 { font-size: 30px; }
   .hero-sub { font-size: 15.5px; }
-  .stats { gap: 24px; }
-  .stat b { font-size: 20px; }
   .page-head { padding: 40px 0 22px; }
   .page-head h1 { font-size: 24px; }
   .detail-head h1 { font-size: 24px; }
@@ -2319,21 +2345,6 @@ main,
   border-radius: 50%;
   background: var(--cat, var(--line-strong));
   vertical-align: 1px;
-}
-
-/* 首页的球场带:hero 与内容之间的一条过渡 */
-.pitch-band {
-  margin: 0 0 36px;
-  height: 64px;
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-
-.pitch-band svg { display: block; width: 100%; height: 100%; }
-
-@media (max-width: 720px) {
-  .pitch-band { height: 56px; margin-bottom: 30px; }
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* 换页时轻微淡入,只动透明度——加 transform 会破坏术语页的 sticky 侧栏 */
