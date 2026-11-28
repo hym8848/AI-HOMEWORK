@@ -1455,11 +1455,11 @@
     const nm = (p.name || "").trim();
     return (
       '<g class="player' + (isSel ? " is-sel" : "") + '" data-team="' + team + '" data-i="' + i + '" transform="translate(' + cx.toFixed(1) + "," + cy.toFixed(1) + ')">' +
-      (isSel ? '<circle r="21" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4" />' : "") +
-      '<circle r="15" fill="' + fill + '" fill-opacity="0.92" stroke="rgba(0,0,0,.18)" stroke-width="1" />' +
-      '<text y="0.5" text-anchor="middle" dominant-baseline="central" font-size="9.5" font-weight="600" fill="#fff">' + esc(label) + "</text>" +
+      (isSel ? '<circle r="26" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-dasharray="6 4" />' : "") +
+      '<circle r="19" fill="' + fill + '" fill-opacity="0.92" stroke="rgba(0,0,0,.18)" stroke-width="1.2" />' +
+      '<text y="0.5" text-anchor="middle" dominant-baseline="central" font-size="11.5" font-weight="600" fill="#fff">' + esc(label) + "</text>" +
       (nm
-        ? '<text class="player-name" y="27" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink)" stroke="var(--surface)" stroke-width="3.2" paint-order="stroke">' + esc(nm.slice(0, 6)) + "</text>"
+        ? '<text class="player-name" y="36" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)" stroke="var(--surface)" stroke-width="3.6" paint-order="stroke">' + esc(nm.slice(0, 6)) + "</text>"
         : "") +
       "</g>"
     );
@@ -1706,6 +1706,7 @@
       "<h2>纠错与反馈</h2><p>发现错误请通过仓库的 Issue 提交(在 GitHub 上打开本项目的 Issues 页面),注明条目名称和你认为正确的表述。所有反馈会人工核对后更新,更新记录见下方更新日志。</p>" +
       "<h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p>" +
       "<h2>更新日志</h2><ul>" +
+      "<li>2026-11-28 · 战术板球员图标放大:圆点直径由 30 增至 38(按球场坐标计),内部位置缩写与圆点下的自定义名字同步放大,选中虚线环相应外扩;拖动与悬停的判定范围随之变大,手机上更容易点中。</li>" +
       "<li>2026-11-27 · 战术板说明改为折叠:原先占据页面上方的七条说明收成一行可点的小标签,点击才展开该条全文,再点同一个标签收起,同一时间只展开一条。默认全部收起,把版面留给阵型模板与球场。</li>" +
       "<li>2026-11-27 · 首页改版:右上角新增「每日一题」,按当天日期取一道单选题,选项顺序当天固定;答完记在本机,错题自动进错题本,并给出解析与知识点回顾入口。首页标题与简介重写,各模块简介同步改为更短的说明式写法。</li>" +
       "<li>2026-11-27 · 战术板自动保留:阵型、站位与球员名字的每次改动都会即时存进本机浏览器,切到其它模块、刷新页面或下次打开都还是离开时的样子,包括对手显示状态与教学场景的站位。原「保存 / 载入」改为「存快照 / 读快照」,用来另存一份可随时回退的版本。</li>" +
