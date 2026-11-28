@@ -83,7 +83,9 @@ a { color: inherit; text-decoration: none; }
 
 h1, h2, h3, h4 { line-height: 1.3; }
 
-.wrap { max-width: 880px; margin: 0 auto; padding: 0 24px; }
+/* 全站同一套弹性宽度:视口够宽时按比例留边(封顶 1400),窄屏靠 padding 顶满。
+   页头、页脚、各模块都用 .wrap,所以边距从首页到详情页完全一致。 */
+.wrap { max-width: 1400px; margin: 0 auto; padding: 0 24px; }
 
 /* ---------- header ---------- */
 
@@ -628,15 +630,15 @@ h1, h2, h3, h4 { line-height: 1.3; }
 
 /* ---------- 术语词典:左类别 / 右内容 ---------- */
 
-.wrap--wide { max-width: 1120px; }
+/* --wide / --home 只是历史语义标记,宽度已并入 .wrap,留标记不留宽度 */
 
-/* 首页随视口走:小屏顶满(靠 24px 内边距保护),900 以上按比例留边,
-   超宽封顶 1400 —— 再宽行长就失控了。 */
-.wrap--home { max-width: 1400px; }
-
+/* 900 以上按比例留边:1440 屏左右各约 43px,1920 屏封顶 1400 后不再变宽 */
 @media (min-width: 900px) {
-  .wrap--home { max-width: min(1400px, 94%); }
+  .wrap { max-width: min(1400px, 94%); }
 }
+
+/* 纯文字页(关于本站)单独收窄:1400 的行长读起来太累 */
+.wrap--read { max-width: min(820px, 92%); }
 
 .lex {
   display: grid;
@@ -1667,6 +1669,14 @@ h1, h2, h3, h4 { line-height: 1.3; }
 
 /* ---------- paths ---------- */
 
+/* 版面变宽后路线卡两列并排,不然一条条铺满 1400 中间全空 */
+.paths { display: block; }
+
+@media (min-width: 1080px) {
+  .paths { columns: 2; column-gap: 18px; }
+  .paths .path { break-inside: avoid; }
+}
+
 .path {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -1679,7 +1689,7 @@ h1, h2, h3, h4 { line-height: 1.3; }
 
 .path h2 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
 
-.path > p { margin: 0 0 20px; font-size: 14.5px; color: var(--ink-soft); }
+.path > p { margin: 0 0 20px; font-size: 14.5px; color: var(--ink-soft); max-width: 64ch; }
 
 .steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
 
@@ -2100,7 +2110,7 @@ h1, h2, h3, h4 { line-height: 1.3; }
 
 /* ---------- about ---------- */
 
-.prose { max-width: 680px; padding-bottom: 72px; }
+.prose { max-width: none; padding-bottom: 72px; }
 
 .prose h2 {
   margin: 34px 0 10px;
@@ -2291,9 +2301,9 @@ h1, h2, h3, h4 { line-height: 1.3; }
   font-weight: 600;
 }
 
-/* 窄屏:目录退成正文上方一行小标签,横着滑 */
+/* 窄屏:目录退成正文上方一条横向小标签,正文收在 820 以内保持行长 */
 @media (max-width: 1079px) {
-  .doc { display: block; max-width: none; }
+  .doc { display: block; max-width: 820px; margin: 0 auto; }
 
   .toc {
     position: static;
