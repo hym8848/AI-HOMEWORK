@@ -4937,3 +4937,212 @@ Object.entries({
 window.SITE_DATA.match.events.sort(function (a, b) {
   return (parseInt(a.min, 10) || 0) - (parseInt(b.min, 10) || 0);
 });
+
+/* 规则图解:坐标用 0~100 的球场百分比。
+ * mode "plain" 不画球场,用来画牌、时间轴、VAR 流程这类不是空间关系的规则。
+ * 每条规则一张,键必须与 rules 里的 id 完全一致。
+ */
+window.SITE_DATA.ruleFigs = {
+  "r-offside-position": {
+    cap: "出球那一刻:接球人比倒数第二名防守球员更靠近球门线,就已经处在越位位置;之后跑到哪都不改变结论。",
+    dots: [
+      { x: 58, y: 30, t: "a" }, { x: 58, y: 70, t: "a" }, { x: 95, y: 50, t: "a" },
+      { x: 28, y: 52, t: "h" }, { x: 72, y: 44, t: "h" }, { x: 34, y: 48, t: "b" }
+    ],
+    lines: [{ x1: 58, y1: 2, x2: 58, y2: 98, dash: true, tone: "danger" }],
+    arrows: [{ x1: 36, y1: 48, x2: 67, y2: 45, dash: true, tone: "mute" }]
+  },
+  "r-offside-offence": {
+    cap: "越了位置不算犯规;只有接到球、干扰对手、或者从那个位置得利,才真的判。站在越位位置不动,不吹。",
+    dots: [
+      { x: 58, y: 28, t: "a" }, { x: 58, y: 72, t: "a" }, { x: 95, y: 50, t: "a" },
+      { x: 26, y: 50, t: "h" }, { x: 72, y: 44, t: "h" }, { x: 66, y: 84, t: "n" }
+    ],
+    lines: [{ x1: 58, y1: 2, x2: 58, y2: 98, dash: true, tone: "danger" }],
+    arrows: [{ x1: 30, y1: 50, x2: 67, y2: 45, dash: true, tone: "mute" }],
+    crosses: [{ x: 66, y: 84, tone: "mute" }]
+  },
+  "r-handball": {
+    cap: "看三件事:手是不是朝球去的、有没有让身体不自然地扩大、球离得近不近。三条都占,基本就跑不掉。",
+    dots: [{ x: 74, y: 50, t: "h" }, { x: 20, y: 50, t: "b" }],
+    arrows: [{ x1: 26, y1: 50, x2: 63, y2: 50, tone: "mute" }],
+    lines: [
+      { x1: 74, y1: 47, x2: 63, y2: 39, w: 3.2, tone: "danger" },
+      { x1: 74, y1: 53, x2: 63, y2: 61, w: 3.2, tone: "danger" }
+    ]
+  },
+  "r-handball-goal": {
+    cap: "门将只有在本方禁区内才能用手;出了这条线,他和普通球员完全一样,用手就是直接任意球。",
+    zones: [{ x1: 0, y1: 24, x2: 16, y2: 76, tone: "ok" }],
+    dots: [{ x: 8, y: 50, t: "h" }, { x: 28, y: 38, t: "n" }],
+    crosses: [{ x: 28, y: 38 }]
+  },
+  "r-free-kicks": {
+    cap: "直接任意球可以直接射进;间接任意球必须经第二个人碰到,才算进球。看裁判的手:举过头顶不放,就是间接。",
+    dots: [{ x: 34, y: 50, t: "b" }, { x: 24, y: 30, t: "h" }, { x: 58, y: 34, t: "h" }],
+    arrows: [
+      { x1: 37, y1: 48, x2: 95, y2: 52, tone: "ok" },
+      { x1: 37, y1: 53, x2: 55, y2: 36, tone: "mute", dash: true },
+      { x1: 61, y1: 35, x2: 95, y2: 50, tone: "mute" }
+    ]
+  },
+  "r-cards": {
+    mode: "plain",
+    cap: "同一场比赛两张黄牌会变成红牌;直接红牌跳过黄牌这一步,当场罚下。",
+    rects: [
+      { x1: 14, y1: 14, x2: 30, y2: 86, fill: "#e8b93c", tone: "mute" },
+      { x1: 60, y1: 14, x2: 76, y2: 86, fill: "#d64545", tone: "mute" }
+    ],
+    labels: [{ x: 45, y: 38, s: "×2", tone: "mute" }],
+    arrows: [{ x1: 34, y1: 52, x2: 56, y2: 52, tone: "mute", w: 1.8 }]
+  },
+  "r-var": {
+    mode: "plain",
+    cap: "VAR 只介入四类:进球、点球、红牌、认错人。其他判罚不在它的范围里,围裁判也没用。",
+    rects: [
+      { x1: 2, y1: 26, x2: 22, y2: 74, tone: "accent" },
+      { x1: 27, y1: 26, x2: 47, y2: 74, tone: "accent" },
+      { x1: 52, y1: 26, x2: 72, y2: 74, tone: "accent" },
+      { x1: 77, y1: 26, x2: 97, y2: 74, tone: "accent" }
+    ],
+    labels: [
+      { x: 12, y: 50, s: "进球", tone: "accent" }, { x: 37, y: 50, s: "点球", tone: "accent" },
+      { x: 62, y: 50, s: "红牌", tone: "accent" }, { x: 87, y: 50, s: "认错人", tone: "accent" }
+    ]
+  },
+  "r-penalty": {
+    cap: "除主罚球员和门将,其他人必须站在禁区外、球的后方,离球至少九米一五。提前进线会被要求重罚。",
+    zones: [{ x1: 84, y1: 24, x2: 100, y2: 76, tone: "ok" }],
+    dots: [
+      { x: 97, y: 50, t: "a" }, { x: 89, y: 50, t: "b" },
+      { x: 78, y: 30, t: "h" }, { x: 75, y: 50, t: "h" }, { x: 78, y: 70, t: "h" },
+      { x: 80, y: 86, t: "a" }
+    ],
+    arrows: [{ x1: 90, y1: 50, x2: 95, y2: 50, tone: "ok" }]
+  },
+  "r-restarts": {
+    cap: "球出边线掷界外球;出底线看最后是谁碰的——攻方碰出是球门球,守方碰出是角球。",
+    dots: [{ x: 50, y: 3, t: "b" }, { x: 97, y: 4, t: "b" }, { x: 7, y: 50, t: "b" }],
+    labels: [
+      { x: 50, y: 17, s: "界外球" }, { x: 90, y: 18, s: "角球" }, { x: 26, y: 50, s: "球门球" }
+    ]
+  },
+  "r-time": {
+    mode: "plain",
+    cap: "补时补的是净损失的时间:换人、治疗、庆祝、VAR 回看都算在内。领先时故意拖,补时只会更长。",
+    lines: [
+      { x1: 6, y1: 52, x2: 94, y2: 52, w: 2, tone: "mute" },
+      { x1: 50, y1: 44, x2: 50, y2: 60, w: 2, tone: "accent" },
+      { x1: 94, y1: 44, x2: 94, y2: 60, w: 2, tone: "mute" }
+    ],
+    labels: [
+      { x: 6, y: 36, s: "0′", tone: "mute" }, { x: 50, y: 30, s: "45′", tone: "accent" },
+      { x: 94, y: 36, s: "90′", tone: "mute" },
+      { x: 28, y: 68, s: "上半场", tone: "mute" }, { x: 72, y: 68, s: "下半场", tone: "mute" },
+      { x: 86, y: 88, s: "+ 补时", tone: "accent" }
+    ]
+  },
+  "r-pitch": {
+    cap: "国际比赛标准:长 100~110 米,宽 64~75 米。球是圆的,周长 68~70 厘米,重量 410~450 克。",
+    labels: [
+      { x: 50, y: 92, s: "长 100~110 米", tone: "accent" },
+      { x: 24, y: 12, s: "宽 64~75 米", tone: "accent" }
+    ]
+  },
+  "r-players": {
+    mode: "plain",
+    cap: "场上每队 11 人,少于 7 人比赛终止;正式比赛可以换 5 人,换下的人不能再上场。",
+    dots: [
+      { x: 12, y: 50, t: "h" },
+      { x: 28, y: 18, t: "h" }, { x: 28, y: 39, t: "h" }, { x: 28, y: 61, t: "h" }, { x: 28, y: 82, t: "h" },
+      { x: 46, y: 18, t: "h" }, { x: 46, y: 39, t: "h" }, { x: 46, y: 61, t: "h" }, { x: 46, y: 82, t: "h" },
+      { x: 62, y: 38, t: "h" }, { x: 62, y: 62, t: "h" }
+    ],
+    arrows: [{ x1: 70, y1: 50, x2: 80, y2: 50, tone: "danger" }],
+    crosses: [{ x: 86, y: 50 }],
+    labels: [{ x: 86, y: 66, s: "换下", tone: "danger" }]
+  },
+  "r-deadball": {
+    cap: "球出边线或底线就是死球;裁判没吹哨、球还在场内,就是活球,比赛继续。",
+    dots: [{ x: 34, y: 1, t: "b" }, { x: 62, y: 52, t: "b" }],
+    labels: [
+      { x: 34, y: 14, s: "死球 · 出界" }, { x: 62, y: 66, s: "活球 · 继续" }
+    ]
+  },
+  "r-dogso": {
+    cap: "破坏明显得分机会:进攻球员已经越过所有防守、正对球门时被犯规,判直接任意球或点球,外加红牌。",
+    zones: [{ x1: 66, y1: 30, x2: 100, y2: 70, tone: "danger" }],
+    dots: [
+      { x: 95, y: 50, t: "a" }, { x: 78, y: 50, t: "h" },
+      { x: 70, y: 58, t: "a" }, { x: 84, y: 47, t: "b" }
+    ],
+    arrows: [{ x1: 86, y1: 47, x2: 92, y2: 50, tone: "danger" }]
+  },
+  "r-serious": {
+    cap: "严重犯规看动作本身:从正面或侧面、用了过分的力量、危及对手安全。是不是先碰到球,不影响判罚。",
+    dots: [{ x: 43, y: 46, t: "h" }, { x: 57, y: 57, t: "a" }],
+    crosses: [{ x: 50, y: 51.5, tone: "danger" }]
+  },
+  "r-referee": {
+    cap: "只有队长可以和裁判讨论判罚;其他人围上去,吃牌的是自己。判罚本身也不会因此改变。",
+    dots: [
+      { x: 50, y: 50, t: "n" }, { x: 38, y: 44, t: "h" },
+      { x: 34, y: 66, t: "h" }, { x: 64, y: 38, t: "h" }
+    ],
+    lines: [{ x1: 50, y1: 50, x2: 38, y2: 44, tone: "accent", dash: true }],
+    crosses: [{ x: 64, y: 38, tone: "danger" }]
+  },
+  "r-var-flow": {
+    mode: "plain",
+    cap: "VAR 只提醒、不判罚:主裁判看过回放之后,最终决定仍然由他做出。",
+    rects: [
+      { x1: 2, y1: 32, x2: 24, y2: 68, tone: "accent" },
+      { x1: 34, y1: 32, x2: 56, y2: 68, tone: "accent" },
+      { x1: 66, y1: 16, x2: 90, y2: 44, tone: "mute" },
+      { x1: 66, y1: 56, x2: 90, y2: 84, tone: "mute" }
+    ],
+    arrows: [
+      { x1: 25, y1: 50, x2: 32, y2: 50, tone: "mute" },
+      { x1: 57, y1: 44, x2: 64, y2: 34, tone: "mute" },
+      { x1: 57, y1: 56, x2: 64, y2: 66, tone: "mute" }
+    ],
+    labels: [
+      { x: 13, y: 50, s: "场上判罚", tone: "accent" }, { x: 45, y: 50, s: "回看", tone: "accent" },
+      { x: 78, y: 30, s: "维持" }, { x: 78, y: 70, s: "改判" }
+    ]
+  },
+  "r-shootout": {
+    cap: "五轮交替主罚,五轮之后仍平就进入一对一的突然死亡。踢飞或扑出都不会重来。",
+    dots: [
+      { x: 94, y: 50, t: "a" }, { x: 6, y: 50, t: "a" },
+      { x: 86, y: 50, t: "b" }, { x: 14, y: 50, t: "b" }
+    ],
+    arrows: [
+      { x1: 82, y1: 50, x2: 90, y2: 50, tone: "ok" },
+      { x1: 18, y1: 50, x2: 10, y2: 50, tone: "mute" }
+    ]
+  },
+  "r-freekick-exec": {
+    cap: "守方人墙至少离球九米一五;球没摆好、裁判没示意,别急着开。对手在九米一五内抢球,该重发。",
+    dots: [
+      { x: 52, y: 50, t: "b" },
+      { x: 78, y: 30, t: "a" }, { x: 78, y: 43, t: "a" }, { x: 78, y: 57, t: "a" }, { x: 78, y: 70, t: "a" }
+    ],
+    lines: [{ x1: 78, y1: 18, x2: 78, y2: 82, tone: "danger", dash: true }],
+    arrows: [{ x1: 56, y1: 50, x2: 74, y2: 50, tone: "ok" }],
+    labels: [{ x: 65, y: 63, s: "9.15 米", tone: "danger" }]
+  },
+  "r-officials": {
+    mode: "plain",
+    cap: "教练和替补都要待在技术区内;冲出去抗议,和场上球员一样会被黄牌警告,严重的直接请上看台。",
+    lines: [{ x1: 2, y1: 34, x2: 98, y2: 34, w: 2, tone: "mute" }],
+    rects: [{ x1: 34, y1: 42, x2: 70, y2: 72, tone: "accent", dash: true }],
+    dots: [
+      { x: 42, y: 57, t: "h" }, { x: 62, y: 57, t: "h" }, { x: 54, y: 16, t: "h" }
+    ],
+    arrows: [{ x1: 54, y1: 50, x2: 54, y2: 24, tone: "danger" }],
+    labels: [
+      { x: 86, y: 26, s: "场内", tone: "mute" }, { x: 86, y: 84, s: "技术区", tone: "accent" }
+    ]
+  }
+};

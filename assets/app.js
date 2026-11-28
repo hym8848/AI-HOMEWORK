@@ -400,6 +400,7 @@
       "<h1>" + esc(r.title) + "</h1>" +
       '<div class="meta-line">' + esc(r.cat) + " · 更新于 " + esc(r.updated) + " · 原创改写</div>" +
       "</div>" +
+      ruleFigure(r.id) +
       '<section class="block"><h2>定义</h2><p class="lead-p">' + esc(r.def) + "</p></section>" +
       '<section class="block"><h2>关键判罚条件</h2>' + listOf(r.points, "dot-list") + "</section>" +
       (r.flow && r.flow.length ? '<section class="block"><h2>裁判怎么判 · 现场判断顺序</h2>' + listOf(r.flow, "flow-list") + "</section>" : "") +
@@ -943,6 +944,90 @@
       '<svg class="figure" viewBox="0 0 ' + FIG_W + " " + FIG_H + '" role="img" aria-label="' + esc(spec.alt || "战术示意图") + '">' +
       parts.join("") + "</svg>"
     );
+  }
+
+  /* ---------- 规则图解:一条规则一张 300×110 的说明图 ----------
+     坐标仍用 0~100 的球场百分比(和战术板一致),这样改图时脑子里不用换算。
+     mode:"plain" 时不画球场,用来画牌、时间轴、VAR 流程这类不是空间关系的规则。 */
+
+  const RF_W = 300;
+  const RF_H = 110;
+  const RF_PAD = 6;
+
+  function rfX(v) { return RF_PAD + (v / 100) * (RF_W - RF_PAD * 2); }
+  function rfY(v) { return RF_PAD + (v / 100) * (RF_H - RF_PAD * 2); }
+
+  const RF_TONE = {
+    danger: "var(--no-ink)",
+    ok: "var(--ok-ink)",
+    mute: "var(--ink-hint)",
+    accent: "var(--accent)",
+    ink: "var(--ink)"
+  };
+
+  function rfArrow(a) {
+    const x1 = rfX(a.x1), y1 = rfY(a.y1), x2 = rfX(a.x2), y2 = rfY(a.y2);
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.sqrt(dx * dx + dy * dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const c = RF_TONE[a.tone] || "var(--away)";
+    const h = 5.5, w = 3.2;
+    const bx = x2 - ux * h, by = y2 - uy * h;
+    return '<g stroke="' + c + '" fill="none" stroke-width="' + (a.w || 1.4) + '" stroke-linecap="round">' +
+      '<line x1="' + n(x1) + '" y1="' + n(y1) + '" x2="' + n(bx) + '" y2="' + n(by) + '"' + (a.dash ? ' stroke-dasharray="4 3"' : "") + " />" +
+      '<path d="M' + n(x2) + " " + n(y2) + "L" + n(bx - uy * w) + " " + n(by + ux * w) + "L" + n(bx + uy * w) + " " + n(by - ux * w) + 'Z" fill="' + c + '" stroke="none" /></g>';
+  }
+
+  function ruleFigure(id) {
+    const spec = (D.ruleFigs || {})[id];
+    if (!spec) return "";
+    const parts = [];
+
+    if (spec.mode !== "plain") {
+      const x0 = rfX(0), x1 = rfX(100), y0 = rfY(0), y1 = rfY(100);
+      const line = "var(--pitch-line)";
+      parts.push('<rect x="' + n(x0) + '" y="' + n(y0) + '" width="' + n(x1 - x0) + '" height="' + n(y1 - y0) + '" fill="var(--pitch)" stroke="' + line + '" stroke-width="1" />');
+      parts.push('<line x1="' + n(rfX(50)) + '" y1="' + n(y0) + '" x2="' + n(rfX(50)) + '" y2="' + n(y1) + '" stroke="' + line + '" stroke-width="1" />');
+      parts.push('<rect x="' + n(x0) + '" y="' + n(rfY(24)) + '" width="' + n(rfX(16) - x0) + '" height="' + n(rfY(76) - rfY(24)) + '" fill="none" stroke="' + line + '" stroke-width="1" />');
+      parts.push('<rect x="' + n(rfX(84)) + '" y="' + n(rfY(24)) + '" width="' + n(x1 - rfX(84)) + '" height="' + n(rfY(76) - rfY(24)) + '" fill="none" stroke="' + line + '" stroke-width="1" />');
+      parts.push('<line x1="' + n(x0) + '" y1="' + n(rfY(42)) + '" x2="' + n(x0) + '" y2="' + n(rfY(58)) + '" stroke="' + line + '" stroke-width="2.4" />');
+      parts.push('<line x1="' + n(x1) + '" y1="' + n(rfY(42)) + '" x2="' + n(x1) + '" y2="' + n(rfY(58)) + '" stroke="' + line + '" stroke-width="2.4" />');
+    }
+
+    (spec.zones || []).forEach(function (z) {
+      parts.push('<rect x="' + n(rfX(z.x1)) + '" y="' + n(rfY(z.y1)) + '" width="' + n(rfX(z.x2) - rfX(z.x1)) + '" height="' + n(rfY(z.y2) - rfY(z.y1)) + '" fill="' + (RF_TONE[z.tone] || RF_TONE.danger) + '" fill-opacity="0.13" />');
+    });
+    (spec.rects || []).forEach(function (r) {
+      parts.push('<rect x="' + n(rfX(r.x1)) + '" y="' + n(rfY(r.y1)) + '" width="' + n(rfX(r.x2) - rfX(r.x1)) + '" height="' + n(rfY(r.y2) - rfY(r.y1)) + '" rx="' + (r.rx == null ? 3 : r.rx) + '" fill="' + (r.fill || "none") + '" stroke="' + (RF_TONE[r.tone] || "var(--ink-hint)") + '" stroke-width="' + (r.w || 1.2) + '"' + (r.dash ? ' stroke-dasharray="4 3"' : "") + " />");
+    });
+    (spec.lines || []).forEach(function (l) {
+      parts.push('<line x1="' + n(rfX(l.x1)) + '" y1="' + n(rfY(l.y1)) + '" x2="' + n(rfX(l.x2)) + '" y2="' + n(rfY(l.y2)) + '" stroke="' + (RF_TONE[l.tone] || "var(--ink-hint)") + '" stroke-width="' + (l.w || 1.4) + '"' + (l.dash ? ' stroke-dasharray="5 4"' : "") + " />");
+    });
+    (spec.arrows || []).forEach(function (a) { parts.push(rfArrow(a)); });
+    (spec.dots || []).forEach(function (d) {
+      if (d.t === "b") {
+        parts.push('<circle cx="' + n(rfX(d.x)) + '" cy="' + n(rfY(d.y)) + '" r="3.4" fill="#fff" stroke="var(--ink)" stroke-width="1.1" />');
+      } else {
+        const c = d.t === "h" ? "var(--home)" : d.t === "n" ? "var(--ink-hint)" : "var(--away)";
+        parts.push('<circle cx="' + n(rfX(d.x)) + '" cy="' + n(rfY(d.y)) + '" r="5" fill="' + c + '" fill-opacity="0.92" />');
+      }
+    });
+    (spec.crosses || []).forEach(function (c) {
+      const cx = rfX(c.x), cy = rfY(c.y), s = 4.2;
+      const col = RF_TONE[c.tone] || RF_TONE.danger;
+      parts.push('<g stroke="' + col + '" stroke-width="1.6" stroke-linecap="round">' +
+        '<line x1="' + n(cx - s) + '" y1="' + n(cy - s) + '" x2="' + n(cx + s) + '" y2="' + n(cy + s) + '" />' +
+        '<line x1="' + n(cx + s) + '" y1="' + n(cy - s) + '" x2="' + n(cx - s) + '" y2="' + n(cy + s) + '" /></g>');
+    });
+    (spec.labels || []).forEach(function (t) {
+      parts.push('<text x="' + n(rfX(t.x)) + '" y="' + n(rfY(t.y)) + '" text-anchor="middle" dominant-baseline="central" font-size="9" font-weight="600" fill="' + (RF_TONE[t.tone] || "var(--ink-soft)") + '">' + esc(t.s) + "</text>");
+    });
+
+    return '<figure class="rule-fig">' +
+      '<svg class="' + (spec.mode === "plain" ? "is-plain" : "") + '" viewBox="0 0 ' + RF_W + " " + RF_H + '" role="img" aria-label="' + esc(spec.cap || "规则图解") + '">' +
+      parts.join("") + "</svg>" +
+      (spec.cap ? "<figcaption>" + esc(spec.cap) + "</figcaption>" : "") +
+      "</figure>";
   }
 
   /* 阵型缩略图:直接读 formations 的 11 个坐标 */
