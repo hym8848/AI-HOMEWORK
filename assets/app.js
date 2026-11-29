@@ -157,20 +157,21 @@
     const base = isRule ? "#/rules/" : "#/terms/";
     const summary = isRule ? item.def : item.one;
     const qn = questionsFor(item.id).length;
-    const qs = qn ? qn + " 道随堂题" : isRule ? "暂无随堂题" : "术语卡";
-    const extra = item.training ? " · 训练 + 饮食" : "";
+    /* 分类已在分组标题里写过,卡片不再重复;题数与「训练 + 饮食」并到同一行 */
+    const meta = (qn ? qn + " 题" : "") + (item.training ? (qn ? " · " : "") + "训练 + 饮食" : "");
     const f = !isRule && item.group === "阵型模板" ? formationForTerm(item.id) : null;
     const thumb = f ? '<div class="kcard-thumb">' + formationThumb(f, false) + "</div>" : "";
     return (
       '<a class="kcard' + (f ? " kcard--thumb" : "") + '" href="' + base + item.id + '"' +
       ' style="--cat:' + catTone(item.cat) + '">' +
       thumb +
-      '<div class="kcard-top"><span class="' + badgeClass(item.level) + '">' + levelName(item.level) + "</span>" +
-      "<span>" + esc(item.cat) + "</span></div>" +
       "<h3>" + esc(item.title) + "</h3>" +
       "<p>" + esc(summary) + "</p>" +
-      '<div class="kcard-foot"><span>' + qs + extra + "</span><span>→</span></div>" +
-      "</a>"
+      '<div class="kcard-foot">' +
+      '<span class="' + badgeClass(item.level) + '">' + levelName(item.level) + "</span>" +
+      (meta ? '<span class="kcard-meta">' + meta + "</span>" : "") +
+      '<span class="kcard-go">→</span>' +
+      "</div></a>"
     );
   }
 
@@ -2834,6 +2835,7 @@
       '<section class="fact"><h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p></section>' +
       "</div>" +
       '<section class="changelog"><div class="changelog-head"><h2>更新日志</h2><span>按时间倒序</span></div><ul class="log">' +
+      "<li>2026-11-29 · 列表卡减负:卡片不再重复分组标题里已经写过的分类(左侧那道色条还在),难度、随堂题数与箭头收进同一行,题数写成「2 题」,摘要截到两行。规则百科与术语词典一屏里卡片高度齐了,不用一张张读满。</li>" +
       "<li>2026-11-28 · 整体降密度:背景草茬间距 30→52px、透明度减半,中圈再淡一档,两侧禁区弧去掉;卡片最小宽 260→300(1440 屏从 4 列变 3 列)、卡片间距 14→18;页头留白 56/28→72/36;首页四个统计方块收成一行细字,hero 下面那条绿色球场带删掉(背景里已经有一块球场);关于页的更新日志默认只露最近 8 条,剩下的点「展开全部」再看。</li>" +
       "<li>2026-11-28 · 关于页也铺开了:不再收在 820 宽的正文栏里,改成整幅两栏——内容原则、免责声明、数据与更新、纠错、隐私分两栏并排,更新日志单独成节、两栏流水、条目之间加虚线分隔;正文字号 15→16、行高 1.8,小节标题 17→19。</li>" +
       "<li>2026-11-28 · 背景铺满全站:球场底纹(中线、中圈、两侧禁区弧、四角旗弧加斜向草茬)从首页 hero 里搬出来,做成固定不动的整屏背景层,规则、术语、路径、测验、战术板、详情页都共用同一张,往下翻也不会只剩上半截;首页左右两块同时加宽(右栏 336→480、副标题 54→64 字),中间那条过道收窄一半。</li>" +
