@@ -591,11 +591,26 @@
     sync();
   }
 
+  /* 术语小节标题按类别走:位置、战术、训练、数据、球迷文化讲的完全不是一回事,
+     统一叫「展开解释」「实战里怎么看」很生硬——训练条目没有「场上怎么辨认」这回事。 */
+  const TERM_SECT = {
+    "技术动作": { detail: "动作怎么做", watch: "场上怎么辨认" },
+    "位置角色": { detail: "职责与站位", watch: "场上怎么辨认" },
+    "阵型与战术": { detail: "怎么运转", watch: "场上怎么辨认" },
+    "裁判判罚": { detail: "判罚要点", watch: "场上怎么辨认" },
+    "比赛组织": { detail: "赛制里怎么用", watch: "赛场上怎么认", scene: "赛制里长这样" },
+    "数据指标": { detail: "怎么算出来的", watch: "这个数怎么读", scene: "一个例子" },
+    "训练与体能": { detail: "训练要点", watch: "怎么落到训练里", scene: "现实里会怎样" },
+    "球迷文化": { detail: "来龙去脉", watch: "看台与屏幕上的样子", scene: "现场是什么样" }
+  };
+
   function renderRule(id) {
     const r = pool[id];
     if (!r) return renderNotFound();
     markSeen(id);
     const qs = questionsFor(id);
+    /* 小节标题跟着内容走:场地规格、补时算法这类没有「判罚条件」,标题得换 */
+    const S = r.sect || {};
     app.innerHTML =
       '<div class="wrap wrap--wide"><div class="doc">' +
       '<nav class="toc" aria-label="页内目录"></nav>' +
@@ -609,10 +624,10 @@
       "</div>" +
       ruleFigure(r.id) +
       '<section class="block"><h2>定义</h2><p class="lead-p">' + esc(r.def) + "</p></section>" +
-      '<section class="block"><h2>关键判罚条件</h2>' + listOf(r.points, "dot-list") + "</section>" +
-      (r.flow && r.flow.length ? '<section class="block"><h2>裁判怎么判 · 现场判断顺序</h2>' + listOf(r.flow, "flow-list") + "</section>" : "") +
-      '<section class="block"><h2>例外与边界</h2>' + listOf(r.exceptions, "dot-list") + "</section>" +
-      (r.edge && r.edge.length ? '<section class="block"><h2>和相邻规则怎么分</h2>' + listOf(r.edge, "edge-list") + "</section>" : "") +
+      '<section class="block"><h2>' + esc(S.points || "关键判罚条件") + "</h2>" + listOf(r.points, "dot-list") + "</section>" +
+      (r.flow && r.flow.length ? '<section class="block"><h2>' + esc(S.flow || "裁判怎么判 · 现场判断顺序") + "</h2>" + listOf(r.flow, "flow-list") + "</section>" : "") +
+      '<section class="block"><h2>' + esc(S.limits || "例外与边界") + "</h2>" + listOf(r.exceptions, "dot-list") + "</section>" +
+      (r.edge && r.edge.length ? '<section class="block"><h2>' + esc(S.edge || "和相邻规则怎么分") + "</h2>" + listOf(r.edge, "edge-list") + "</section>" : "") +
       '<section class="block"><h2>比赛场景</h2><div class="panel panel--scene"><p>' + esc(r.scene) + "</p></div></section>" +
       '<section class="block"><h2>常见误区</h2><div class="panel panel--warn"><p>' + esc(r.mistakes) + "</p></div></section>" +
       (r.changes && r.changes.length
@@ -683,6 +698,11 @@
     const cf = t.confuse && t.confuse[0] ? pool[t.confuse[0]] : null;
     const fig = figureForTerm(id);
     const figTitle = formationForTerm(id) ? "站位与攻防跑动" : "一眼看懂";
+    const TS = t.sect || {};
+    const TS_CAT = TERM_SECT[t.cat] || {};
+    const hDetail = TS.detail || TS_CAT.detail || "展开解释";
+    const hWatch = TS.watch || TS_CAT.watch || "实战里怎么看";
+    const hScene = TS.scene || TS_CAT.scene || "比赛场景";
     const confuseHtml = cf
       ? '<section class="block"><h2>最容易混淆</h2><div class="confuse-row">' +
         '<a class="link-chip" href="#/' + (cf.kind === "rule" ? "rules/" : "terms/") + cf.id + '">' +
@@ -702,10 +722,10 @@
       '<div class="meta-line"><span class="cat-tag" style="--cat:' + catTone(t.cat) + '">' + esc(t.cat) + "</span> · 术语卡</div>" +
       "</div>" +
       '<section class="block"><h2>一句话定义</h2><p class="lead-p">' + esc(t.one) + "</p></section>" +
-      '<section class="block"><h2>展开解释</h2><p>' + esc(t.detail) + "</p></section>" +
+      '<section class="block"><h2>' + esc(hDetail) + '</h2><p>' + esc(t.detail) + "</p></section>" +
       (fig ? '<section class="block"><h2>' + figTitle + "</h2>" + fig + "</section>" : "") +
-      (t.watch ? '<section class="block"><h2>实战里怎么看</h2><div class="panel panel--watch"><p>' + esc(t.watch) + "</p></div></section>" : "") +
-      '<section class="block"><h2>比赛场景</h2><div class="panel panel--scene"><p>' + esc(t.scene) + "</p></div></section>" +
+      (t.watch ? '<section class="block"><h2>' + esc(hWatch) + '</h2><div class="panel panel--watch"><p>' + esc(t.watch) + "</p></div></section>" : "") +
+      '<section class="block"><h2>' + esc(hScene) + '</h2><div class="panel panel--scene"><p>' + esc(t.scene) + "</p></div></section>" +
       '<section class="block"><h2>常见误解</h2><div class="panel panel--warn"><p>' + esc(t.wrong) + "</p></div></section>" +
       confuseHtml +
       trainHtml +

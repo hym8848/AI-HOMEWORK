@@ -5604,3 +5604,35 @@ window.SITE_DATA.ruleFigs = {
     ]
   }
 };
+
+/* 小节标题层:sect = 详情页里几个小节的实际标题
+ * 规则之间差别很大,只有判罚类才谈得上「判罚条件」和「裁判怎么判」;
+ * 场地、用球、补时、赛制这些是规格与操作,套同一套标题就会在目录里出现
+ * 「球场大小 · 关键判罚条件」这种明显错位。不写的规则沿用默认值。
+ * limits 对应「例外与边界」那一节(edge 已被「和相邻规则怎么分」占用)。
+ */
+Object.entries({
+  "r-offside-position": { sect: { points: "构成越位位置的三个条件", flow: "出球那一刻怎么判" } },
+  "r-offside-offence": { sect: { points: "什么行为才算越位犯规", flow: "从站位到插手,四步判断" } },
+  "r-handball": { sect: { points: "三种构成犯规的情形", flow: "裁判的四步判断" } },
+  "r-handball-goal": { sect: { points: "进球者、队友与门将各算什么", flow: "从触球到判定" } },
+  "r-free-kicks": { sect: { points: "直接还是间接,看犯规类型", flow: "裁判怎么选" } },
+  "r-cards": { sect: { points: "黄牌与红牌各对应什么行为", flow: "从动作到出牌" } },
+  "r-var": { sect: { points: "五类可介入范围", flow: "从疑点到改判" } },
+  "r-penalty": { sect: { points: "执行点球的程序要求", flow: "裁判的检查顺序" } },
+  "r-restarts": { sect: { points: "三种重启各自的触发条件", flow: "先看哪条线、再看谁触球" } },
+  "r-time": { sect: { points: "时间怎么分配、怎么补", flow: "补时怎么算、怎么公示", limits: "可以变通的情况" } },
+  "r-pitch": { sect: { points: "尺寸与用球的硬性规格", flow: "怎么核对、怎么处理", limits: "可以放宽的部分", edge: "容易混淆的地方" } },
+  "r-players": { sect: { points: "人数与换人的规定", flow: "人数与换人的现场流程" } },
+  "r-deadball": { sect: { points: "活球与死球的判断依据", flow: "一眼判断的顺序" } },
+  "r-dogso": { sect: { points: "四个考量因素", flow: "裁判的判断顺序" } },
+  "r-serious": { sect: { points: "严重犯规与暴力行为各是什么", flow: "从动作到定性" } },
+  "r-referee": { sect: { points: "权限到哪、到哪为止", flow: "判罚流程与可修正的窗口" } },
+  "r-var-flow": { sect: { points: "什么情况才启动回看", flow: "从提示到公布结论" } },
+  "r-shootout": { sect: { points: "点球大战的程序规则", flow: "每一轮怎么走" } },
+  "r-freekick-exec": { sect: { points: "人墙、距离与快发的要点", flow: "裁判的执行顺序" } },
+  "r-officials": { sect: { points: "技术区里谁会被罚、罚什么", flow: "裁判怎么处理" } }
+}).forEach(function (pair) {
+  const rule = window.SITE_DATA.rules.find(function (r) { return r.id === pair[0]; });
+  if (rule) Object.assign(rule, pair[1]);
+});
