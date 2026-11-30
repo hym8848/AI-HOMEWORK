@@ -4867,7 +4867,7 @@ Object.entries({
     confuse: ["t-penalty", "任意球在犯规地点执行，防守方可以排人墙；点球固定在禁区内的点球点上执行，只有门将一人防守。"]
   },
   "t-penalty": {
-    watch: "看门将在球被踢出前是否离开门线：现行规则要求门将至少一只脚触及或与门线齐平，提前移动而把球扑出，会被要求重罚。",
+    watch: "看门将在球被踢出前是否离开门线：现行规则要求门将至少一只脚触及门线、与门线齐平或位于门线之后，提前移动而把球扑出，会被要求重罚。",
     confuse: ["t-shootout", "比赛中的点球由一次犯规产生，进球计入比分；点球大战是决胜程序，与犯规无关，进球也不计入比分。"]
   },
   "t-advantage": {
@@ -5635,4 +5635,50 @@ Object.entries({
 }).forEach(function (pair) {
   const rule = window.SITE_DATA.rules.find(function (r) { return r.id === pair[0]; });
   if (rule) Object.assign(rule, pair[1]);
+});
+
+/* 术语小节覆盖层:同一个大类里条目性质差得很远——
+ * 「小组赛」讲的是积分怎么排,「角球」讲的是场上怎么认;
+ * 「周期化」讲的是赛季怎么安排,「热身」讲的是怎么别受伤。
+ * 默认按大类走(app.js 的 TERM_SECT),这里只覆盖明显错位的那几条。
+ */
+Object.entries({
+  /* 赛制概念:没有「场上画面」,讲的是排名与晋级规则 */
+  "t-group": { sect: { detail: "积分怎么排", watch: "怎么看积分榜", scene: "举个例子" } },
+  "t-knockout": { sect: { detail: "两回合怎么算晋级", watch: "怎么看总比分", scene: "举个例子" } },
+  "t-et": { sect: { detail: "什么时候打、打多久", watch: "怎么分辨是不是加时", scene: "举个例子" } },
+  "t-shootout": { sect: { detail: "怎么决出胜负", watch: "怎么看轮次对不对等", scene: "举个例子" } },
+  "t-homeaway": { sect: { detail: "两回合怎么排", watch: "怎么看先客后主", scene: "举个例子" } },
+  "t-aggregate": { sect: { detail: "怎么算", watch: "怎么算总比分", scene: "举个例子" } },
+  "t-goaldiff": { sect: { detail: "怎么算", watch: "怎么看积分榜", scene: "举个例子" } },
+  "t-awaygoals": { sect: { detail: "当年怎么用", watch: "现在还看得到吗", scene: "举个例子" } },
+
+  /* 重启方式:这才是「场上怎么认」 */
+  "t-corner": { sect: { detail: "怎么开、有什么限制", watch: "场上怎么辨认" } },
+  "t-throwin": { sect: { detail: "怎么掷", watch: "场上怎么辨认" } },
+  "t-goalkick": { sect: { detail: "怎么开", watch: "场上怎么辨认" } },
+  "t-kickoff": { sect: { detail: "怎么开", watch: "场上怎么辨认" } },
+  "t-dropball": { sect: { detail: "怎么恢复", watch: "场上怎么辨认" } },
+  "t-setpiece": { sect: { detail: "包括哪些、怎么执行", watch: "场上怎么辨认" } },
+  "t-injurytime": { sect: { detail: "补多久、谁公示", watch: "赛场上怎么认" } },
+
+  /* 裁判相关的信号类:读者要的是「这个动作什么意思」 */
+  "t-var": { sect: { watch: "怎么看出在回看" } },
+  "t-advantage": { sect: { watch: "怎么看出裁判放过了" } },
+  "t-assistant": { sect: { watch: "怎么读边裁的旗" } },
+  "t-refsignal": { sect: { watch: "怎么读手势" } },
+  "t-fourthofficial": { sect: { watch: "怎么读第四官员的牌" } },
+  "t-card": { sect: { watch: "怎么读牌的先后" } },
+
+  /* 统计口径:拦截常被和抢断混着说 */
+  "t-interception": { sect: { watch: "和抢断怎么分" } },
+
+  /* 训练与体能:场景不是比赛画面,是赛季里怎么安排 */
+  "t-periodization": { sect: { scene: "赛季里怎么排" } },
+  "t-agility": { sect: { scene: "比赛里怎么用上" } },
+  "t-core": { sect: { scene: "比赛里怎么用上" } },
+  "t-recovery": { sect: { scene: "赛程密集时怎么安排" } }
+}).forEach(function (pair) {
+  const term = window.SITE_DATA.terms.find(function (t) { return t.id === pair[0]; });
+  if (term) Object.assign(term, pair[1]);
 });
