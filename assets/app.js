@@ -55,15 +55,43 @@
     return m && typeof m === "object" ? m : {};
   }
 
-  /* 页面上所有「错题本 N」都从 DOM 里刷:不让每个模块自己留快照,
+  /* 复习节奏:错过 1 次隔 1 天、2 次隔 3 天、3 次及以上隔 7 天。
+     到期只看「最后一次答错的时间 + 间隔」,不做真正的记忆模型,够用且可解释。 */
+  const REVIEW_DAYS = [1, 3, 7];
+
+  function reviewInterval(n) {
+    const d = REVIEW_DAYS[Math.min(Math.max(Number(n) || 1, 1), 3) - 1];
+    return d * 24 * 3600 * 1000;
+  }
+
+  /* 到点该复习的错题 id(没有 meta 的旧数据按「错过 1 次、立即到期」处理) */
+  function dueWrong() {
+    const meta = wrongMeta();
+    const now = Date.now();
+    return wrongBook().filter(function (id) {
+      const m = meta[id] || {};
+      const t = Number(m.t) || 0;
+      const n = Number(m.n) || 1;
+      return now - t >= reviewInterval(n);
+    });
+  }
+
+  /* 页面上所有「错题本 N」「该复习 N」都从 DOM 里刷:不让每个模块自己留快照,
      否则做完题回到测验页,chip 上还是进来时那个数字。 */
   function paintWrongCount() {
     const n = wrongBook().length;
+    const due = dueWrong().length;
     Array.prototype.forEach.call(document.querySelectorAll("[data-wrong-n]"), function (el) {
       el.textContent = n;
     });
     Array.prototype.forEach.call(document.querySelectorAll("[data-wrong-act]"), function (el) {
-      el.textContent = n ? "错题本 · " + n + " 题" : "先做十道题";
+      el.textContent = due ? "该复习 " + due + " 题" : n ? "错题本 · " + n + " 题" : "先做十道题";
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-due-n]"), function (el) {
+      el.textContent = due;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-due-chip]"), function (el) {
+      el.hidden = due === 0;
     });
   }
 
@@ -587,6 +615,15 @@
       (r.edge && r.edge.length ? '<section class="block"><h2>和相邻规则怎么分</h2>' + listOf(r.edge, "edge-list") + "</section>" : "") +
       '<section class="block"><h2>比赛场景</h2><div class="panel panel--scene"><p>' + esc(r.scene) + "</p></div></section>" +
       '<section class="block"><h2>常见误区</h2><div class="panel panel--warn"><p>' + esc(r.mistakes) + "</p></div></section>" +
+      (r.changes && r.changes.length
+        ? '<section class="block"><h2>近年修订</h2><ol class="change-list">' +
+          r.changes
+            .map(function (c) {
+              return '<li><span class="chg-y">' + esc(c.y) + "</span><span>" + esc(c.t) + "</span></li>";
+            })
+            .join("") +
+          "</ol></section>"
+        : "") +
       '<section class="block"><h2>关联</h2>' + relatedLinks(r) + "</section>" +
       (qs.length ? '<section class="block"><h2>随堂小测 · ' + qs.length + " 题</h2><div id=\"inline-quiz\"></div></section>" : "") +
       "</article></div></div>";
@@ -729,14 +766,17 @@
 
   function renderQuizHome() {
     const wrong = wrongBook();
+    const due = dueWrong().length;
     app.innerHTML =
       '<div class="wrap"><div class="page-head"><h1>测验中心</h1>' +
-      '<p class="page-sub">题都挂在具体知识点上,答错有解释,也会进错题本;答对一次就移出来。</p></div>' +
+      '<p class="page-sub">题都挂在具体知识点上,答错有解释,也会进错题本;答对一次就移出来。错过的题会按 1 / 3 / 7 天的节奏回到待复习里。</p></div>' +
       '<div class="quiz-setup" id="scope">' +
+      '<button class="chip chip--due" data-scope="due" data-due-chip' + (due ? "" : " hidden") + ">该复习 <span data-due-n>" + due + "</span></button>" +
       '<button class="chip is-on" data-scope="random">随机 10 题</button>' +
       '<button class="chip" data-scope="all">全部 ' + D.questions.length + " 题</button>" +
       '<button class="chip" data-scope="basic">只做入门</button>' +
       '<button class="chip" data-scope="pro">只做进阶</button>' +
+      '<button class="chip" data-scope="ref">只做裁判</button>' +
       '<button class="chip" data-scope="wrong">错题本(<span data-wrong-n>' + wrong.length + "</span>)</button>" +
       "</div>" +
       '<div id="quiz-stage"></div>' +
@@ -756,7 +796,7 @@
         btn.classList.add("is-on");
         const scope = btn.dataset.scope;
         let list = D.questions.slice();
-        if (scope === "basic" || scope === "pro") list = list.filter((q) => q.level === scope);
+        if (scope === "basic" || scope === "pro" || scope === "ref") list = list.filter((q) => q.level === scope);
         if (scope === "wrong") {
           /* 现读现算:刚在别处答错的题、刚答对清掉的题,这里都要立刻反映出来 */
           const meta = wrongMeta();
@@ -766,16 +806,22 @@
             .sort((a, b) => ((meta[b.id] && meta[b.id].t) || 0) - ((meta[a.id] && meta[a.id].t) || 0));
           paintWrongCount();
         }
+        if (scope === "due") {
+          list = dueWrong().map((id) => qById[id]).filter(Boolean);
+          paintWrongCount();
+        }
         if (scope === "random") list = shuffle(list).slice(0, 10);
         if (!list.length) {
           stage.innerHTML = '<p class="empty">' +
             (scope === "wrong"
               ? "错题本还是空的。做错一道题它会自己进来,答对一次就移出去。"
-              : '这一组暂时没有题目。先去 <a href="#/rules" style="color:var(--accent)">规则百科</a> 读几张卡片吧。') +
+              : scope === "due"
+                ? "今天没有到点的题。错过的题会按 1 / 3 / 7 天的节奏自己回到这里。"
+                : '这一组暂时没有题目。先去 <a href="#/rules" style="color:var(--accent)">规则百科</a> 读几张卡片吧。') +
             "</p>";
           return;
         }
-        mountQuiz(stage, list, {});
+        mountQuiz(stage, list, { onFinish: paintWrongCount });
       });
     });
   }
@@ -1424,6 +1470,294 @@
       ],
       arrows: [{ x1: 22, y1: 76, x2: 66, y2: 22, color: "var(--away)", dash: true }],
       caption: "转移的价值在于逼着对手整条防线横移。球换了一侧而对手阵型没动,那只是一次普通传球。"
+    },
+
+    /* ---- 技术动作 ---- */
+    "t-pass": {
+      alt: "传球线路的选择",
+      dots: [
+        { x: 20, y: 52, t: "h", l: "传" },
+        { x: 34, y: 26, t: "h", l: "接" },
+        { x: 74, y: 32, t: "h", l: "接" },
+        { x: 54, y: 16, t: "a" }, { x: 54, y: 46, t: "a" }, { x: 54, y: 76, t: "a" }
+      ],
+      arrows: [
+        { x1: 22, y1: 50, x2: 32, y2: 29, color: "var(--home)" },
+        { x1: 22, y1: 54, x2: 71, y2: 33, color: "var(--away)", dash: true }
+      ],
+      caption: "传脚下最安全,但接了球对方面前还是一堵墙;穿过两名后卫之间那脚(红虚线)风险大,接球人一转身就是空当。"
+    },
+    "t-control": {
+      alt: "第一脚触球的方向",
+      dots: [
+        { x: 24, y: 64, t: "h", l: "传" },
+        { x: 50, y: 46, t: "h", l: "接" },
+        { x: 62, y: 38, t: "a" }
+      ],
+      arrows: [
+        { x1: 26, y1: 62, x2: 47, y2: 48, color: "var(--ink-hint)", dash: true },
+        { x1: 52, y1: 43, x2: 42, y2: 32, color: "var(--home)" }
+      ],
+      caption: "停球不是把球停死,是把球停到下一步要去的方向。第一脚朝空当拨,对手就得重新转身;停在脚下,等于把节奏还给他。"
+    },
+    "t-dribble": {
+      alt: "带球变向",
+      dots: [
+        { x: 36, y: 52, t: "h", l: "突" },
+        { x: 50, y: 46, t: "a" },
+        { x: 66, y: 62, t: "a" }
+      ],
+      arrows: [
+        { x1: 38, y1: 52, x2: 62, y2: 56, color: "var(--ink-hint)", dash: true },
+        { x1: 38, y1: 49, x2: 52, y2: 24, color: "var(--home)" }
+      ],
+      caption: "直着往前推,防守者只要跟着退就行;变向的意义是把他的重心留在原地。触球幅度小,才有第二次变向的余地。"
+    },
+    "t-shoot": {
+      alt: "射门的角度选择",
+      dots: [
+        { x: 74, y: 54, t: "h", l: "射" },
+        { x: 86, y: 44, t: "a" },
+        { x: 96, y: 52, t: "a", l: "GK" }
+      ],
+      arrows: [
+        { x1: 76, y1: 52, x2: 97, y2: 33, color: "var(--home)" },
+        { x1: 76, y1: 56, x2: 97, y2: 72, color: "var(--home)", dash: true }
+      ],
+      caption: "门将站在近门柱一侧,远角(虚线)就是空的。角度被封住时别急着发力,先做一脚把人骗倒,射门才有门。"
+    },
+    "t-header": {
+      alt: "争顶的起跳点",
+      dots: [
+        { x: 18, y: 86, t: "h", l: "传" },
+        { x: 46, y: 40, t: "h", l: "争" },
+        { x: 56, y: 54, t: "a" },
+        { x: 92, y: 50, t: "a", l: "GK" }
+      ],
+      zones: [{ x1: 34, y1: 22, x2: 62, y2: 58, label: "争顶区" }],
+      arrows: [{ x1: 20, y1: 84, x2: 44, y2: 44, color: "var(--ink-hint)", dash: true }],
+      caption: "起跳点要落在球的下落线上。早跳会在最高点够不到球,晚跳只能仰着头蹭一下——顶球输的往往不是身高,是起跳时机。"
+    },
+    "t-tackle": {
+      alt: "铲球的接触点",
+      dots: [
+        { x: 60, y: 50, t: "a", l: "持" },
+        { x: 46, y: 50, t: "h", l: "铲" }
+      ],
+      zones: [{ x1: 50, y1: 40, x2: 68, y2: 60, label: "接触点" }],
+      arrows: [{ x1: 58, y1: 50, x2: 34, y2: 50, color: "var(--home)" }],
+      caption: "先碰到球、动作不过分,不算犯规;从侧后方铲到脚踝,哪怕先碰球也可能被罚——裁判看的是接触点和力量。"
+    },
+    "t-shield": {
+      alt: "护球的身体位置",
+      dots: [
+        { x: 54, y: 44, t: "h", l: "护" },
+        { x: 60, y: 56, t: "a" },
+        { x: 28, y: 50, t: "h" }
+      ],
+      zones: [{ x1: 46, y1: 30, x2: 60, y2: 62, label: "身体屏障" }],
+      caption: "把身体横在球和对手之间,用远离对手的那只脚控球。对手只能从侧面绕,正面抢不到——这就是背身护球的全部逻辑。"
+    },
+    "t-volley": {
+      alt: "凌空射门的击球点",
+      dots: [
+        { x: 20, y: 20, t: "h", l: "传" },
+        { x: 60, y: 52, t: "h", l: "凌" },
+        { x: 93, y: 54, t: "a", l: "GK" }
+      ],
+      arrows: [
+        { x1: 22, y1: 24, x2: 57, y2: 48, color: "var(--ink-hint)", dash: true },
+        { x1: 62, y1: 50, x2: 91, y2: 40, color: "var(--home)" }
+      ],
+      caption: "凌空最难的是判断落点:球还在上升就抡,多半打飞;等它落到腰高、身体侧过来再抽,才压得住。"
+    },
+
+    /* ---- 位置角色 ---- */
+    "t-goalkeeper": {
+      alt: "门将的活动范围",
+      dots: [
+        { x: 4, y: 50, t: "h", l: "GK" },
+        { x: 26, y: 36, t: "h" }, { x: 26, y: 64, t: "h" },
+        { x: 46, y: 50, t: "a" }
+      ],
+      zones: [
+        { x1: 0, y1: 14, x2: 30, y2: 86, label: "出击范围" },
+        { x1: 0, y1: 32, x2: 13, y2: 68, label: "小禁区" }
+      ],
+      caption: "门将的地盘是「球门到防线身后」这一整段,不只是门线。出击一定要喊出来,不然后卫和你撞在一起,球门就空了。"
+    },
+    "t-cb": {
+      alt: "中后卫的防守区域",
+      dots: [
+        { x: 32, y: 38, t: "h" }, { x: 32, y: 62, t: "h" },
+        { x: 28, y: 12, t: "h" }, { x: 28, y: 88, t: "h" },
+        { x: 50, y: 40, t: "a" }, { x: 50, y: 60, t: "a" }
+      ],
+      zones: [{ x1: 20, y1: 24, x2: 44, y2: 76, label: "中卫防区" }],
+      caption: "两名中卫一前一后是「一个盯人、一个保护」;两人完全齐平就变成造越位。两名中卫之间那道缝,是全队最怕被打穿的地方。"
+    },
+    "t-fb": {
+      alt: "边后卫的边路走廊",
+      dots: [
+        { x: 34, y: 12, t: "h", l: "边" },
+        { x: 48, y: 8, t: "a" },
+        { x: 32, y: 46, t: "h" }
+      ],
+      zones: [{ x1: 16, y1: 0, x2: 58, y2: 20, label: "边路走廊" }],
+      arrows: [{ x1: 36, y1: 14, x2: 56, y2: 8, color: "var(--home)", dash: true }],
+      caption: "边后卫同时管边路走廊和禁区外侧。前插之后(虚线),身后那块空当必须有人补——这就是「边后卫上去,后腰下来」的原因。"
+    },
+    "t-dm": {
+      alt: "后腰的屏障位置",
+      dots: [
+        { x: 38, y: 50, t: "h", l: "腰" },
+        { x: 22, y: 38, t: "h" }, { x: 22, y: 62, t: "h" },
+        { x: 54, y: 38, t: "a" }, { x: 54, y: 62, t: "a" }
+      ],
+      zones: [{ x1: 28, y1: 26, x2: 48, y2: 74, label: "屏障区" }],
+      caption: "后腰站在中卫身前、球与防线之间。他的第一任务不是抢断,是让对手找不到一条能直塞给前锋的线路。"
+    },
+    "t-am": {
+      alt: "前腰的两线之间",
+      dots: [
+        { x: 58, y: 50, t: "h", l: "腰" },
+        { x: 44, y: 50, t: "a" },
+        { x: 76, y: 32, t: "a" }, { x: 76, y: 68, t: "a" }
+      ],
+      zones: [{ x1: 50, y1: 22, x2: 68, y2: 78, label: "两线之间" }],
+      caption: "前腰的黄金地带是「对手后腰身后、后卫身前」。接球时背对后腰、面朝球门,才有转身的空间;一旦被顶住,这脚球只能回做。"
+    },
+    "t-winger": {
+      alt: "边锋的边线走廊",
+      dots: [
+        { x: 70, y: 10, t: "h", l: "锋" },
+        { x: 82, y: 18, t: "a" },
+        { x: 80, y: 46, t: "a" }
+      ],
+      zones: [{ x1: 54, y1: 0, x2: 94, y2: 18, label: "边线走廊" }],
+      arrows: [
+        { x1: 72, y1: 12, x2: 92, y2: 6, color: "var(--home)" },
+        { x1: 70, y1: 14, x2: 80, y2: 36, color: "var(--home)", dash: true }
+      ],
+      caption: "站得越贴边线,一对一的空间越大;一旦内切(虚线),边后卫必须套上补位,否则边路就只剩对手一个人在跑。"
+    },
+    "t-st": {
+      alt: "中锋的反越位前插",
+      dots: [
+        { x: 46, y: 50, t: "h", l: "锋" },
+        { x: 58, y: 30, t: "a" }, { x: 58, y: 50, t: "a" }, { x: 58, y: 70, t: "a" },
+        { x: 26, y: 62, t: "h", l: "传" }
+      ],
+      vlines: [{ x: 58, label: "越位线" }],
+      arrows: [{ x1: 48, y1: 52, x2: 66, y2: 40, color: "var(--home)", dash: true }],
+      caption: "中锋贴着最后一名后卫站,球出脚的瞬间才启动。早半步再漂亮的跑位也是越位,晚半步球已经被门将拿住。"
+    },
+    "t-false9": {
+      alt: "伪九号的回撤",
+      dots: [
+        { x: 42, y: 50, t: "h", l: "九" },
+        { x: 54, y: 44, t: "a" },
+        { x: 32, y: 26, t: "h" }, { x: 32, y: 74, t: "h" }
+      ],
+      zones: [{ x1: 56, y1: 34, x2: 74, y2: 66, label: "身后空当" }],
+      arrows: [{ x1: 44, y1: 52, x2: 30, y2: 62, color: "var(--home)" }],
+      caption: "伪九号回撤,把中卫从防线里拉出来,身后那条通道就开了。他的价值不在进球,在于替别人腾位置。"
+    },
+    "t-sweeper": {
+      alt: "清道夫的补位区",
+      dots: [
+        { x: 24, y: 50, t: "h", l: "清" },
+        { x: 40, y: 28, t: "h" }, { x: 40, y: 50, t: "h" }, { x: 40, y: 72, t: "h" },
+        { x: 56, y: 40, t: "a" }, { x: 56, y: 60, t: "a" }
+      ],
+      zones: [{ x1: 12, y1: 26, x2: 32, y2: 74, label: "补位区" }],
+      caption: "清道夫拖在防线身后,专门补被打穿的那一下;三中卫体系里,他同时是后场出球的第一站。"
+    },
+    "t-playmaker": {
+      alt: "组织核心的连接",
+      dots: [
+        { x: 42, y: 52, t: "h", l: "核" },
+        { x: 30, y: 26, t: "h" }, { x: 30, y: 76, t: "h" },
+        { x: 56, y: 42, t: "a" }
+      ],
+      links: [
+        { x1: 42, y1: 52, x2: 30, y2: 26 },
+        { x1: 42, y1: 52, x2: 30, y2: 76 },
+        { x1: 30, y1: 26, x2: 30, y2: 76 }
+      ],
+      caption: "核心的作用是让球在他脚下多停半秒:队友知道该往哪跑,对手不知道他要往哪传。这半秒就是整支球队的呼吸。"
+    },
+    "t-wingmid": {
+      alt: "边前卫的往返区",
+      dots: [
+        { x: 56, y: 12, t: "h", l: "边" },
+        { x: 44, y: 18, t: "h" },
+        { x: 68, y: 8, t: "a" }
+      ],
+      zones: [{ x1: 26, y1: 0, x2: 80, y2: 22, label: "往返区" }],
+      arrows: [
+        { x1: 56, y1: 14, x2: 72, y2: 5, color: "var(--home)" },
+        { x1: 54, y1: 16, x2: 40, y2: 26, color: "var(--home)", dash: true }
+      ],
+      caption: "四中场里的边前卫是「半个边锋加半个边后卫」,一条边上下往返,是全队跑动最多的人。"
+    },
+    "t-sidecb": {
+      alt: "边中卫的外侧防区",
+      dots: [
+        { x: 34, y: 22, t: "h", l: "边" },
+        { x: 34, y: 50, t: "h" }, { x: 34, y: 78, t: "h" },
+        { x: 48, y: 14, t: "a" }
+      ],
+      zones: [{ x1: 20, y1: 6, x2: 46, y2: 42, label: "外侧防区" }],
+      caption: "三中卫里的边中卫要能跟到边路去,本质是「会防守的边后卫」。他的速度够不够,决定三中卫能不能成立。"
+    },
+    "t-shadow": {
+      alt: "影子前锋的站位",
+      dots: [
+        { x: 54, y: 44, t: "h", l: "影" },
+        { x: 58, y: 60, t: "h", l: "锋" },
+        { x: 70, y: 38, t: "a" }, { x: 70, y: 64, t: "a" }
+      ],
+      arrows: [{ x1: 56, y1: 42, x2: 68, y2: 32, color: "var(--home)", dash: true }],
+      caption: "影子前锋躲在中锋身后,专吃中锋争下来的第二点。他不占锋线名额,却总在禁区里出现。"
+    },
+
+    /* ---- 战术概念 ---- */
+    "t-possession": {
+      alt: "控球打法的循环",
+      dots: [
+        { x: 34, y: 30, t: "h" }, { x: 58, y: 32, t: "h" },
+        { x: 60, y: 70, t: "h" }, { x: 34, y: 66, t: "h" },
+        { x: 50, y: 22, t: "a" }, { x: 66, y: 52, t: "a" }, { x: 46, y: 80, t: "a" }
+      ],
+      links: [
+        { x1: 34, y1: 30, x2: 58, y2: 32 },
+        { x1: 58, y1: 32, x2: 60, y2: 70 },
+        { x1: 60, y1: 70, x2: 34, y2: 66 },
+        { x1: 34, y1: 66, x2: 34, y2: 30 }
+      ],
+      caption: "控球不是把球传来传去,是让对手跟着球横移。他的阵型散开的那一瞬,才是往前打的时机——所以控球是为了创造缝隙,不是为了看数字。"
+    },
+    "t-secondball": {
+      alt: "第二落点的争抢",
+      dots: [
+        { x: 46, y: 46, t: "h", l: "争" },
+        { x: 52, y: 54, t: "a" },
+        { x: 60, y: 68, t: "h", l: "抢" }
+      ],
+      zones: [{ x1: 54, y1: 58, x2: 78, y2: 80, label: "第二落点" }],
+      arrows: [{ x1: 48, y1: 48, x2: 58, y2: 66, color: "var(--ink-hint)", dash: true }],
+      caption: "第一点争不赢没关系,关键是第二点有没有人。落点区里多站一个人,进攻就不用从头再组织一遍。"
+    },
+    "t-direct": {
+      alt: "直接打法越过中场",
+      dots: [
+        { x: 16, y: 52, t: "h", l: "后" },
+        { x: 40, y: 60, t: "h" },
+        { x: 66, y: 40, t: "h", l: "锋" }
+      ],
+      arrows: [{ x1: 18, y1: 50, x2: 63, y2: 41, color: "var(--home)", dash: true }],
+      caption: "直接打法跳过中场,一脚长传找锋线。省掉组织,也省掉了中场的那次失误——代价是球权一旦丢了,中场就是一整片空地。"
     }
   };
 
@@ -2835,6 +3169,10 @@
       '<section class="fact"><h2>隐私</h2><p>本站不设账号系统,不收集个人信息。测验进度、错题本和战术板站位全部保存在你本机的浏览器存储(localStorage)中,不会上传到任何服务器。清除浏览器数据即全部删除。</p></section>' +
       "</div>" +
       '<section class="changelog"><div class="changelog-head"><h2>更新日志</h2><span>按时间倒序</span></div><ul class="log">' +
+      "<li>2026-11-30 · 术语图解补到 46 条(覆盖 55%):技术动作这一步终于有图了——传球线路、第一脚触球、变向、射门角度、争顶起跳点、铲球接触点、护球身位、凌空击球点;11 个位置角色各配一张活动区域图(门将出击范围、后腰屏障区、前腰的两线之间、伪九号回撤、清道夫补位等);再加控球循环、第二落点、直接打法三张战术图。</li>" +
+      "<li>2026-11-30 · 规则卡加「近年修订」:10 条规则补上真正改过的条款与年份(手球 2019/20 与 2021/22、门将持球 8 秒、五个换人名额转正、补时逐项计时、点球门将单脚、球门球出禁区不再要求离开等),详情页里按时间轴排,翻旧印象时能直接对上。顺手修了两处与现行规则不一致的旧说法(换人离场点、球门球何时进入比赛)。</li>" +
+      "<li>2026-11-30 · 错题按节奏回来:错 1 次隔 1 天、2 次隔 3 天、3 次以上隔 7 天,到点的题进「该复习 N」入口,首页的入口按钮也会换成这个数字。答对一次即从错题本移出,不再出现在待复习里。</li>" +
+      "<li>2026-11-30 · 裁判向题目从 6 道补到 28 道:专门考边界情形——防守方主动触球后的越位、拉拽与抢球两种破坏单刀的区别、点球二次触球、球门球新规、双方人数不等的点球大战、球触裁判后进球。测验中心相应加了「只做裁判」一档。</li>" +
       "<li>2026-11-29 · 列表卡减负:卡片不再重复分组标题里已经写过的分类(左侧那道色条还在),难度、随堂题数与箭头收进同一行,题数写成「2 题」,摘要截到两行。规则百科与术语词典一屏里卡片高度齐了,不用一张张读满。</li>" +
       "<li>2026-11-28 · 整体降密度:背景草茬间距 30→52px、透明度减半,中圈再淡一档,两侧禁区弧去掉;卡片最小宽 260→300(1440 屏从 4 列变 3 列)、卡片间距 14→18;页头留白 56/28→72/36;首页四个统计方块收成一行细字,hero 下面那条绿色球场带删掉(背景里已经有一块球场);关于页的更新日志默认只露最近 8 条,剩下的点「展开全部」再看。</li>" +
       "<li>2026-11-28 · 关于页也铺开了:不再收在 820 宽的正文栏里,改成整幅两栏——内容原则、免责声明、数据与更新、纠错、隐私分两栏并排,更新日志单独成节、两栏流水、条目之间加虚线分隔;正文字号 15→16、行高 1.8,小节标题 17→19。</li>" +
@@ -3151,6 +3489,8 @@
     else renderNotFound();
 
     paintNav(head);
+    /* 每次换页都按当前数据刷一遍「错题本 / 该复习」,首屏文案不会停在旧值上 */
+    paintWrongCount();
     window.scrollTo(0, 0);
   }
 

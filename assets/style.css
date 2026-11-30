@@ -623,6 +623,15 @@ main,
 
 .chip:hover { border-color: var(--accent); color: var(--accent); }
 
+/* 到点该复习的那颗:唯一带底色的 chip,一进测验页就能看见 */
+.chip--due {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+
+.chip[hidden] { display: none; }
+
 .chip.is-on {
   background: var(--accent);
   border-color: var(--accent);
@@ -1033,6 +1042,56 @@ main,
   font-weight: 600;
   line-height: 22px;
   text-align: center;
+}
+
+/* 最近几年改过的条款:左侧一条时间轴,年份单独一列 */
+.change-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.change-list li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 14px;
+  padding: 0 0 16px 18px;
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--ink-soft);
+}
+
+.change-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.change-list li::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 21px;
+  bottom: -1px;
+  width: 1px;
+  background: var(--line);
+}
+
+.change-list li:last-child { padding-bottom: 0; }
+
+.change-list li:last-child::after { display: none; }
+
+.chg-y {
+  padding-top: 1px;
+  font-size: 12.5px;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
 }
 
 /* 相邻规则分界:用不等号标记,提示「这里容易混」 */
