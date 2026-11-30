@@ -25,3 +25,8 @@ build/
 _*.png
 _*.html
 _dom*.html
+
+# 核对规则原文时的临时下载与提取文本(IFAB PDF 二十多兆),只留在本地
+_*.pdf
+_*.txt
+_pdf/
