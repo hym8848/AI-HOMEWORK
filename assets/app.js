@@ -1158,11 +1158,93 @@
       .join("");
   }
 
-  /* 通用示意图:spec 描述点、箭头、高亮区、越位线、分区网格 */
+  /* 无球场模式用的色板:键名写进 spec,实际值走主题变量,深浅色自动跟随 */
+  const FIG_TONE = {
+    ink: "var(--ink)", soft: "var(--ink-soft)", hint: "var(--ink-hint)",
+    accent: "var(--accent)", accentInk: "var(--accent-ink)",
+    red: "var(--away)", blue: "var(--home)",
+    ok: "var(--ok-ink)", no: "var(--no-ink)", line: "var(--line-strong)"
+  };
+
+  function figTone(k, d) {
+    if (k == null) return d || "var(--ink-hint)";
+    if (FIG_TONE[k]) return FIG_TONE[k];
+    /* 直接写死的颜色(牌色、条形图上的白字)原样透出 */
+    if (/^(#|var\(|rgb)/.test(k)) return k;
+    return d || "var(--ink-hint)";
+  }
+
+  /* 纯几何原语:矩形、横线、文字、曲线箭头、勾叉。
+     积分表、淘汰赛对阵、补时条、心率曲线这类不是空间关系的图,用它们画,不需要球场。 */
+  function figRect(r) {
+    const stroke = r.stroke === false ? "none" : figTone(r.tone, "var(--line-strong)");
+    return (
+      '<rect x="' + n(figX(r.x1)) + '" y="' + n(figY(r.y1)) + '" width="' + n(figX(r.x2) - figX(r.x1)) +
+      '" height="' + n(figY(r.y2) - figY(r.y1)) + '" rx="' + (r.rx == null ? 3 : r.rx) + '" fill="' +
+      (r.fill ? figTone(r.fill) : "none") + '" fill-opacity="' + (r.op == null ? 1 : r.op) +
+      '" stroke="' + stroke + '" stroke-opacity="' + (r.strokeOp == null ? 0.55 : r.strokeOp) +
+      '" stroke-width="' + (r.w || 1.1) + '"' + (r.dash ? ' stroke-dasharray="4 3"' : "") + " />"
+    );
+  }
+
+  function figLine(l) {
+    return (
+      '<line x1="' + n(figX(l.x1)) + '" y1="' + n(figY(l.y1)) + '" x2="' + n(figX(l.x2)) + '" y2="' + n(figY(l.y2)) +
+      '" stroke="' + figTone(l.tone, "var(--line-strong)") + '" stroke-width="' + (l.w || 1.2) + '"' +
+      (l.dash ? ' stroke-dasharray="4 4"' : "") + ' stroke-linecap="round" />'
+    );
+  }
+
+  function figText(t) {
+    return (
+      '<text x="' + n(figX(t.x)) + '" y="' + n(figY(t.y)) + '" font-size="' + (t.size || 7) +
+      '" font-weight="' + (t.bold === false ? 400 : 600) + '" text-anchor="' + (t.anchor || "middle") +
+      '" dominant-baseline="central" fill="' + figTone(t.tone, "var(--ink-soft)") + '">' + esc(t.s) + "</text>"
+    );
+  }
+
+  /* 曲线箭头:任意球弧线、传球弧线都靠它 */
+  function figCurve(c) {
+    const x1 = figX(c.x1), y1 = figY(c.y1), cx = figX(c.cx), cy = figY(c.cy), x2 = figX(c.x2), y2 = figY(c.y2);
+    const col = figTone(c.tone, "var(--away)");
+    const ang = Math.atan2(y2 - cy, x2 - cx);
+    const L = 7.5, s = 0.42;
+    const p1 = [x2 - L * Math.cos(ang - s), y2 - L * Math.sin(ang - s)];
+    const p2 = [x2 - L * Math.cos(ang + s), y2 - L * Math.sin(ang + s)];
+    return (
+      '<path d="M' + n(x1) + " " + n(y1) + "Q" + n(cx) + " " + n(cy) + " " + n(x2) + " " + n(y2) + '" fill="none" stroke="' +
+      col + '" stroke-width="' + (c.w || 1.7) + '" stroke-linecap="round"' + (c.dash ? ' stroke-dasharray="5 4"' : "") + " />" +
+      '<polygon points="' + n(x2) + "," + n(y2) + " " + n(p1[0]) + "," + n(p1[1]) + " " + n(p2[0]) + "," + n(p2[1]) + '" fill="' + col + '" />'
+    );
+  }
+
+  function figMark(m) {
+    const cx = figX(m.x), cy = figY(m.y), s = m.size || 4;
+    const col = figTone(m.tone, m.kind === "x" ? "var(--no-ink)" : "var(--ok-ink)");
+    if (m.kind === "x") {
+      return '<g stroke="' + col + '" stroke-width="1.7" stroke-linecap="round">' +
+        '<line x1="' + n(cx - s) + '" y1="' + n(cy - s) + '" x2="' + n(cx + s) + '" y2="' + n(cy + s) + '" />' +
+        '<line x1="' + n(cx + s) + '" y1="' + n(cy - s) + '" x2="' + n(cx - s) + '" y2="' + n(cy + s) + '" /></g>';
+    }
+    return '<path d="M' + n(cx - s) + " " + n(cy) + "l" + n(s * 0.75) + " " + n(s * 0.8) + "l" + n(s * 1.5) + " " + n(-s * 1.6) +
+      '" fill="none" stroke="' + col + '" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />';
+  }
+
+  /* 通用示意图:spec 描述点、箭头、高亮区、越位线、分区网格;
+     plain:true 时不画球场,改用几何原语(rects/lines/texts/curves/marks) */
   function figureSvg(spec) {
     const parts = [];
     if (spec.zones) parts.push(figZones(spec.zones, spec.zoneColor));
-    parts.push(figPitchBase());
+    if (!spec.plain) parts.push(figPitchBase());
+    (spec.rects || []).forEach((r) => parts.push(figRect(r)));
+    (spec.lines || []).forEach((l) => parts.push(figLine(l)));
+    (spec.rings || []).forEach((g) =>
+      parts.push(
+        '<circle cx="' + n(figX(g.x)) + '" cy="' + n(figY(g.y)) + '" r="' + (g.r || 20) + '" fill="none" stroke="' +
+        figTone(g.tone, "var(--line-strong)") + '" stroke-width="' + (g.w || 1.2) + '"' +
+        (g.dash ? ' stroke-dasharray="4 4"' : "") + " />"
+      )
+    );
     (spec.vlines || []).forEach((v) => {
       const x = figX(v.x);
       parts.push(
@@ -1177,13 +1259,21 @@
       );
     });
     (spec.links || []).forEach((l) => parts.push(figLink(l.x1, l.y1, l.x2, l.y2, l.color || "var(--ink-hint)")));
+    (spec.curves || []).forEach((c) => parts.push(figCurve(c)));
     (spec.arrows || []).forEach((a) => parts.push(figArrow(a.x1, a.y1, a.x2, a.y2, a.color || "var(--away)", a.dash)));
     (spec.dots || []).forEach((d) => {
-      const c = d.t === "h" ? "var(--home)" : "var(--away)";
-      parts.push(figDot(d.x, d.y, d.c || c, d.l));
+      const c = d.c ? figTone(d.c, d.c) : d.t === "h" ? "var(--home)" : "var(--away)";
+      if (d.r) {
+        parts.push('<circle cx="' + n(figX(d.x)) + '" cy="' + n(figY(d.y)) + '" r="' + d.r + '" fill="' + c + '" fill-opacity="0.9" />');
+      } else {
+        parts.push(figDot(d.x, d.y, c, d.l));
+      }
     });
+    (spec.marks || []).forEach((m) => parts.push(figMark(m)));
+    (spec.texts || []).forEach((t) => parts.push(figText(t)));
     return (
-      '<svg class="figure" viewBox="0 0 ' + FIG_W + " " + FIG_H + '" role="img" aria-label="' + esc(spec.alt || "战术示意图") + '">' +
+      '<svg class="figure' + (spec.plain ? " is-plain" : "") + '" viewBox="0 0 ' + FIG_W + " " + FIG_H +
+      '" role="img" aria-label="' + esc(spec.alt || "战术示意图") + '">' +
       parts.join("") + "</svg>"
     );
   }
@@ -1758,6 +1848,715 @@
       ],
       arrows: [{ x1: 18, y1: 50, x2: 63, y2: 41, color: "var(--home)", dash: true }],
       caption: "直接打法跳过中场,一脚长传找锋线。省掉组织,也省掉了中场的那次失误——代价是球权一旦丢了,中场就是一整片空地。"
+    },
+    "t-handball": {
+      alt: "手球判定示意",
+      dots: [
+        { x: 96, y: 50, t: "h" },
+        { x: 84, y: 58, t: "h" },
+        { x: 62, y: 66, t: "a" }
+      ],
+      lines: [{ x1: 84, y1: 58, x2: 76, y2: 45, tone: "blue", w: 3.4 }],
+      arrows: [{ x1: 62, y1: 66, x2: 80, y2: 47, color: "var(--away)", dash: true }],
+      marks: [{ x: 78, y: 46, tone: "no" }],
+      texts: [{ x: 80, y: 34, s: "手臂离开躯干", size: 6.2 }],
+      caption: "判手球看三件事:手臂是否使身体不自然地扩大、是否处于自然摆动的位置、球是不是从近处打上来。手臂张开挡在球路上,就算无意识也算。"
+    },
+    "t-foul": {
+      alt: "犯规判定示意",
+      dots: [
+        { x: 90, y: 50, t: "h" },
+        { x: 66, y: 50, t: "a" },
+        { x: 58, y: 62, t: "h" },
+        { x: 74, y: 48, t: "a", c: "var(--line-strong)", r: 3 }
+      ],
+      arrows: [
+        { x1: 66, y1: 50, x2: 80, y2: 50, color: "var(--away)" },
+        { x1: 58, y1: 62, x2: 64, y2: 55, color: "var(--home)" }
+      ],
+      marks: [{ x: 65, y: 53, tone: "no", size: 3.6 }],
+      texts: [{ x: 40, y: 74, s: "先碰到人", size: 6.2, anchor: "start" }],
+      caption: "判罚只看一件事:先碰到球还是先碰到人。球已经被捅走、人再被带倒,一样是犯规。"
+    },
+    "t-freekick": {
+      alt: "任意球人墙示意",
+      dots: [
+        { x: 97, y: 44, t: "a", l: "" },
+        { x: 68, y: 28, t: "h" }, { x: 68, y: 40, t: "h" }, { x: 68, y: 52, t: "h" }, { x: 68, y: 64, t: "h" },
+        { x: 26, y: 70, t: "a", l: "球" }
+      ],
+      lines: [{ x1: 26, y1: 70, x2: 66, y2: 50, tone: "hint", dash: true }],
+      curves: [{ x1: 26, y1: 70, cx: 52, cy: 18, x2: 94, y2: 38, tone: "red" }],
+      texts: [{ x: 40, y: 63, s: "9.15 m", size: 6, tone: "soft" }],
+      caption: "人墙退到离球 9.15 米,球要绕过人墙外侧再拐回来。弧线不是花活,是为了让门将最后一刻才看见球。"
+    },
+    "t-penalty": {
+      alt: "点球站位示意",
+      dots: [
+        { x: 84, y: 50, t: "a", c: "var(--line-strong)", r: 3.4 },
+        { x: 96, y: 50, t: "h", l: "GK" },
+        { x: 68, y: 46, t: "a" }
+      ],
+      rects: [{ x1: 97.5, y1: 40, x2: 100, y2: 60, tone: "line", w: 2, strokeOp: 0.9, rx: 0 }],
+      arrows: [{ x1: 84, y1: 50, x2: 98, y2: 40, color: "var(--away)" }],
+      lines: [{ x1: 30, y1: 50, x2: 82, y2: 50, tone: "hint", dash: true }],
+      texts: [{ x: 56, y: 44, s: "11 m", size: 6, tone: "hint" }],
+      caption: "点球点离门线 11 米。主罚者只能触球一次,门将至少一只脚要踩在门线上——两条都是为了不让这 11 米变成必进球。"
+    },
+    "t-advantage": {
+      alt: "有利原则示意",
+      dots: [{ x: 50, y: 56, t: "a" }, { x: 78, y: 40, t: "a" }],
+      marks: [{ x: 50, y: 56, tone: "red", size: 5 }],
+      arrows: [{ x1: 52, y1: 54, x2: 76, y2: 42, color: "var(--away)" }],
+      curves: [{ x1: 78, y1: 38, cx: 64, cy: 66, x2: 54, y2: 60, tone: "hint", dash: true }],
+      texts: [
+        { x: 64, y: 28, s: "不吹 · 让他打", size: 6.2 },
+        { x: 74, y: 66, s: "几秒内丢了球权", size: 5.8, tone: "hint" }
+      ],
+      caption: "犯规瞬间球还在进攻方脚下,就先不吹;如果两三秒内进攻自己断了,再回来罚那个任意球。便宜不能让犯规的人占。"
+    },
+    "t-assistant": {
+      alt: "助理裁判跑位示意",
+      dots: [
+        { x: 52, y: 20, t: "h" }, { x: 52, y: 38, t: "h" }, { x: 52, y: 56, t: "h" }, { x: 52, y: 74, t: "h" },
+        { x: 92, y: 50, t: "h", l: "GK" },
+        { x: 64, y: 44, t: "a" },
+        { x: 64, y: 96, t: "h", c: "var(--ink-hint)", r: 4 }
+      ],
+      arrows: [{ x1: 44, y1: 96, x2: 82, y2: 96, color: "var(--ink-hint)" }],
+      vlines: [{ x: 52, label: "倒数第二人" }],
+      caption: "助理裁判沿着边线跟住倒数第二名防守球员,因为越位线就画在他身上。他跟得准,主裁才敢信那面旗。"
+    },
+    "t-interception": {
+      alt: "拦截示意",
+      dots: [
+        { x: 22, y: 72, t: "a" },
+        { x: 78, y: 42, t: "a" },
+        { x: 44, y: 46, t: "h" }
+      ],
+      links: [{ x1: 22, y1: 72, x2: 78, y2: 42 }],
+      arrows: [{ x1: 44, y1: 46, x2: 54, y2: 56, color: "var(--home)" }],
+      marks: [{ x: 55, y: 57, tone: "ok" }],
+      caption: "拦截不是等球到脚下再抢,是读出门将的传球线路、提前半步横移过去。抢断靠对抗,拦截靠预判。"
+    },
+    "t-duel": {
+      alt: "对抗示意",
+      dots: [{ x: 47, y: 50, t: "h" }, { x: 55, y: 50, t: "a" }],
+      arrows: [
+        { x1: 58, y1: 50, x2: 66, y2: 50, color: "var(--away)" },
+        { x1: 44, y1: 50, x2: 36, y2: 50, color: "var(--home)" }
+      ],
+      lines: [{ x1: 51, y1: 42, x2: 51, y2: 58, tone: "hint", dash: true }],
+      texts: [{ x: 51, y: 70, s: "肩并肩,球在中间", size: 6.2 }],
+      caption: "对抗成功率算的是五五球抢到的比例。判罚尺度在这里最松——肩对肩、手不离身都算正常,但推、拉、抬手就是犯规。"
+    },
+    "t-passacc": {
+      alt: "传球成功率示意",
+      dots: [
+        { x: 26, y: 62, t: "a" },
+        { x: 48, y: 42, t: "a" }, { x: 52, y: 80, t: "a" }, { x: 70, y: 50, t: "a" },
+        { x: 86, y: 26, t: "a" }, { x: 40, y: 90, t: "a" }
+      ],
+      arrows: [
+        { x1: 26, y1: 62, x2: 46, y2: 43, color: "var(--away)" },
+        { x1: 26, y1: 62, x2: 50, y2: 78, color: "var(--away)" },
+        { x1: 48, y1: 42, x2: 68, y2: 49, color: "var(--away)" }
+      ],
+      links: [
+        { x1: 26, y1: 62, x2: 84, y2: 26 },
+        { x1: 26, y1: 62, x2: 40, y2: 88 }
+      ],
+      marks: [{ x: 86, y: 26, tone: "no" }, { x: 40, y: 89, tone: "no" }],
+      caption: "成功率的分母是全部传球尝试。回传横传能把数字刷到九成,所以真正要看的是向前传球那一列——线是实线还是虚线。"
+    },
+    "t-bicycle": {
+      alt: "倒钩示意",
+      dots: [
+        { x: 26, y: 58, t: "a" },
+        { x: 22, y: 42, t: "a", r: 4.4 }
+      ],
+      curves: [{ x1: 30, y1: 40, cx: 16, cy: 20, x2: 5, y2: 44, tone: "red", dash: true }],
+      arrows: [{ x1: 26, y1: 58, x2: 22, y2: 44, color: "var(--away)", dash: true }],
+      texts: [
+        { x: 40, y: 26, s: "击球点高过肩", size: 6.2 },
+        { x: 62, y: 72, s: "身体腾空 · 背对球门", size: 6, tone: "hint" }
+      ],
+      caption: "倒钩的前提是身体腾空、击球点高过肩。真踢起来最难的不是腿,是判断落点——所以它多数出现在球已经开始下落的那半秒。"
+    },
+    "t-shootout": {
+      alt: "点球大战五轮示意",
+      plain: true,
+      dots: [
+        { x: 18, y: 44, c: "hint", r: 8 }, { x: 34, y: 44, c: "hint", r: 8 },
+        { x: 50, y: 44, c: "hint", r: 8 }, { x: 66, y: 44, c: "hint", r: 8 },
+        { x: 82, y: 44, c: "hint", r: 8 }
+      ],
+      marks: [
+        { x: 18, y: 44, kind: "ok" }, { x: 34, y: 44, kind: "x" }, { x: 50, y: 44, kind: "ok" },
+        { x: 66, y: 44, kind: "x" }, { x: 82, y: 44, kind: "ok" }
+      ],
+      texts: [
+        { x: 18, y: 24, s: "1", size: 6, tone: "hint" }, { x: 34, y: 24, s: "2", size: 6, tone: "hint" },
+        { x: 50, y: 24, s: "3", size: 6, tone: "hint" }, { x: 66, y: 24, s: "4", size: 6, tone: "hint" },
+        { x: 82, y: 24, s: "5", size: 6, tone: "hint" },
+        { x: 50, y: 66, s: "3 : 2 · 结束", size: 7.5, tone: "ink" },
+        { x: 50, y: 82, s: "五轮打平 → 一轮一轮突然死亡", size: 6, tone: "hint" }
+      ],
+      caption: "点球大战固定五轮,按顺序一人一次。五轮打平就进入一轮定胜负:同一轮里一个进一个不进,当场结束。"
+    },
+    "t-fourthofficial": {
+      alt: "第四官员与技术区示意",
+      plain: true,
+      rects: [
+        { x1: 0, y1: 78, x2: 100, y2: 86, fill: "blue", op: 0.12, stroke: false },
+        { x1: 16, y1: 46, x2: 52, y2: 74, tone: "accent", dash: true },
+        { x1: 60, y1: 52, x2: 84, y2: 70, tone: "line" }
+      ],
+      dots: [{ x: 28, y: 60, c: "blue", l: "4", r: 6 }],
+      texts: [
+        { x: 36, y: 60, s: "技术区", size: 6, tone: "accentInk", anchor: "start" },
+        { x: 72, y: 61, s: "替补席", size: 6, tone: "hint" },
+        { x: 92, y: 82, s: "边线", size: 6, tone: "hint", anchor: "end" },
+        { x: 50, y: 24, s: "举牌 / 记换人 / 管技术区", size: 6.4 }
+      ],
+      caption: "第四官员站在两队替补席之间:举补时与换人牌、盯着技术区里谁站起来了、记录每一次换人。主裁看不见的身后,归他管。"
+    },
+    "t-ultras": {
+      alt: "死忠看台位置示意",
+      plain: true,
+      rects: [
+        { x1: 8, y1: 18, x2: 92, y2: 70, fill: "red", op: 0.1, tone: "red" },
+        { x1: 42, y1: 78, x2: 58, y2: 88, tone: "line", w: 1.6 },
+        { x1: 47, y1: 70, x2: 53, y2: 78, fill: "line", op: 0.3, stroke: false }
+      ],
+      dots: [
+        { x: 15, y: 25, c: "red", r: 2.6 }, { x: 25, y: 25, c: "red", r: 2.6 }, { x: 35, y: 25, c: "red", r: 2.6 },
+        { x: 45, y: 25, c: "red", r: 2.6 }, { x: 55, y: 25, c: "red", r: 2.6 }, { x: 65, y: 25, c: "red", r: 2.6 },
+        { x: 75, y: 25, c: "red", r: 2.6 }, { x: 85, y: 25, c: "red", r: 2.6 },
+        { x: 20, y: 37, c: "red", r: 2.6 }, { x: 30, y: 37, c: "red", r: 2.6 }, { x: 40, y: 37, c: "red", r: 2.6 },
+        { x: 50, y: 37, c: "red", r: 2.6 }, { x: 60, y: 37, c: "red", r: 2.6 }, { x: 70, y: 37, c: "red", r: 2.6 },
+        { x: 80, y: 37, c: "red", r: 2.6 },
+        { x: 18, y: 49, c: "red", r: 2.6 }, { x: 33, y: 49, c: "red", r: 2.6 }, { x: 48, y: 49, c: "red", r: 2.6 },
+        { x: 63, y: 49, c: "red", r: 2.6 }, { x: 78, y: 49, c: "red", r: 2.6 },
+        { x: 26, y: 61, c: "red", r: 2.6 }, { x: 44, y: 61, c: "red", r: 2.6 }, { x: 62, y: 61, c: "red", r: 2.6 }
+      ],
+      texts: [
+        { x: 50, y: 9, s: "球门后 · 票价最低 · 声音最响", size: 6.4 },
+        { x: 50, y: 94, s: "球门", size: 6, tone: "hint" }
+      ],
+      caption: "死忠看台几乎都在球门后方:视野最差、票价最便宜,所以站得住整场。他们不是来看球的,是来把声音送到对面去的。"
+    },
+    "t-agility": {
+      alt: "敏捷绕锥示意",
+      plain: true,
+      dots: [
+        { x: 10, y: 74, c: "blue", r: 5 },
+        { x: 26, y: 76, c: "hint", r: 3 }, { x: 40, y: 40, c: "hint", r: 3 },
+        { x: 54, y: 76, c: "hint", r: 3 }, { x: 68, y: 40, c: "hint", r: 3 },
+        { x: 82, y: 76, c: "hint", r: 3 },
+        { x: 92, y: 40, c: "blue", r: 5 }
+      ],
+      links: [
+        { x1: 10, y1: 74, x2: 26, y2: 76 }, { x1: 26, y1: 76, x2: 40, y2: 40 },
+        { x1: 40, y1: 40, x2: 54, y2: 76 }, { x1: 54, y1: 76, x2: 68, y2: 40 },
+        { x1: 68, y1: 40, x2: 82, y2: 76 }, { x1: 82, y1: 76, x2: 92, y2: 40 }
+      ],
+      texts: [
+        { x: 10, y: 62, s: "起", size: 6, tone: "hint" },
+        { x: 92, y: 28, s: "终", size: 6, tone: "hint" },
+        { x: 50, y: 92, s: "降重心 · 每一步都踩在锥外侧", size: 6.2 }
+      ],
+      caption: "敏捷训练练的是变向时不掉速:重心压低、脚落在锥的外侧,身体不用停下来再启动。跑得快是速度,转得快才是敏捷。"
+    },
+    "t-card": {
+      alt: "黄牌与红牌示意",
+      plain: true,
+      rects: [
+        { x1: 22, y1: 24, x2: 40, y2: 68, fill: "#e8b900", stroke: false, rx: 2.5 },
+        { x1: 60, y1: 24, x2: 78, y2: 68, fill: "#c8372d", stroke: false, rx: 2.5 }
+      ],
+      texts: [
+        { x: 31, y: 15, s: "警告", size: 6.5, tone: "hint" },
+        { x: 69, y: 15, s: "罚下", size: 6.5, tone: "hint" },
+        { x: 31, y: 78, s: "黄牌", size: 7, tone: "ink" },
+        { x: 69, y: 78, s: "红牌", size: 7, tone: "ink" },
+        { x: 50, y: 91, s: "同一场两张黄牌 = 一张红牌", size: 6, tone: "hint" }
+      ],
+      caption: "黄牌是警告,红牌是离场。同一场吃两张黄牌也会变红,所以第二张黄牌总要和第一张一起看。"
+    },
+    "t-var": {
+      alt: "VAR 四类可介入情形",
+      plain: true,
+      rects: [
+        { x1: 6, y1: 28, x2: 27, y2: 48, tone: "accent" },
+        { x1: 31, y1: 28, x2: 52, y2: 48, tone: "accent" },
+        { x1: 56, y1: 28, x2: 77, y2: 48, tone: "accent" },
+        { x1: 81, y1: 28, x2: 100, y2: 48, tone: "accent" }
+      ],
+      arrows: [{ x1: 50, y1: 52, x2: 50, y2: 60, color: "var(--ink-hint)" }],
+      texts: [
+        { x: 50, y: 16, s: "只有这四类可以叫 VAR", size: 6.4 },
+        { x: 16.5, y: 38, s: "进球", size: 6.2, tone: "accentInk" },
+        { x: 41.5, y: 38, s: "点球", size: 6.2, tone: "accentInk" },
+        { x: 66.5, y: 38, s: "红牌", size: 6.2, tone: "accentInk" },
+        { x: 90.5, y: 38, s: "认错人", size: 6.2, tone: "accentInk" },
+        { x: 50, y: 70, s: "主裁先自己判,回看只改「明显错误」", size: 6.2 },
+        { x: 50, y: 86, s: "不改判罚尺度,只改事实与身份", size: 6, tone: "hint" }
+      ],
+      caption: "VAR 不是「什么都能看」:只有进球、点球、直接红牌、认错人这四类可以介入,而且只纠正清楚的错判,不重新裁量尺度。"
+    },
+    "t-group": {
+      alt: "小组赛积分表示意",
+      plain: true,
+      rects: [{ x1: 8, y1: 20, x2: 92, y2: 50, fill: "ok", op: 0.1, stroke: false }],
+      lines: [
+        { x1: 8, y1: 20, x2: 92, y2: 20, tone: "line" },
+        { x1: 8, y1: 34, x2: 92, y2: 34, tone: "line" },
+        { x1: 8, y1: 50, x2: 92, y2: 50, tone: "line" },
+        { x1: 8, y1: 66, x2: 92, y2: 66, tone: "line" },
+        { x1: 8, y1: 82, x2: 92, y2: 82, tone: "line" }
+      ],
+      texts: [
+        { x: 12, y: 13, s: "球队", size: 5.8, tone: "hint", anchor: "start" },
+        { x: 70, y: 13, s: "净胜", size: 5.8, tone: "hint" },
+        { x: 88, y: 13, s: "积分", size: 5.8, tone: "hint", anchor: "end" },
+        { x: 12, y: 27, s: "A 队", size: 6.4, tone: "ink", anchor: "start" }, { x: 70, y: 27, s: "+5", size: 6.4 }, { x: 88, y: 27, s: "6", size: 6.4, anchor: "end" },
+        { x: 12, y: 42, s: "B 队", size: 6.4, tone: "ink", anchor: "start" }, { x: 70, y: 42, s: "+2", size: 6.4 }, { x: 88, y: 42, s: "6", size: 6.4, anchor: "end" },
+        { x: 12, y: 58, s: "C 队", size: 6.4, tone: "ink", anchor: "start" }, { x: 70, y: 58, s: "-1", size: 6.4 }, { x: 88, y: 58, s: "3", size: 6.4, anchor: "end" },
+        { x: 12, y: 74, s: "D 队", size: 6.4, tone: "ink", anchor: "start" }, { x: 70, y: 74, s: "-6", size: 6.4 }, { x: 88, y: 74, s: "0", size: 6.4, anchor: "end" },
+        { x: 50, y: 93, s: "前两名出线 · 同分先比净胜球", size: 6, tone: "hint" }
+      ],
+      caption: "小组赛四队单循环,前两名出线。积分相同的时候,先比净胜球,再比进球数——所以垃圾时间的第五个球也算数。"
+    },
+    "t-knockout": {
+      alt: "淘汰赛对阵示意",
+      plain: true,
+      rects: [
+        { x1: 4, y1: 12, x2: 24, y2: 26, tone: "line" },
+        { x1: 4, y1: 34, x2: 24, y2: 48, tone: "line" },
+        { x1: 4, y1: 56, x2: 24, y2: 70, tone: "line" },
+        { x1: 4, y1: 78, x2: 24, y2: 92, tone: "line" },
+        { x1: 40, y1: 23, x2: 60, y2: 37, tone: "accent" },
+        { x1: 40, y1: 67, x2: 60, y2: 81, tone: "accent" },
+        { x1: 76, y1: 45, x2: 96, y2: 59, tone: "red" }
+      ],
+      lines: [
+        { x1: 24, y1: 19, x2: 40, y2: 30, tone: "line" }, { x1: 24, y1: 41, x2: 40, y2: 30, tone: "line" },
+        { x1: 24, y1: 63, x2: 40, y2: 74, tone: "line" }, { x1: 24, y1: 85, x2: 40, y2: 74, tone: "line" },
+        { x1: 60, y1: 30, x2: 76, y2: 52, tone: "line" }, { x1: 60, y1: 74, x2: 76, y2: 52, tone: "line" }
+      ],
+      texts: [
+        { x: 14, y: 19, s: "8 强", size: 5.8, tone: "hint" },
+        { x: 14, y: 41, s: "8 强", size: 5.8, tone: "hint" },
+        { x: 14, y: 63, s: "8 强", size: 5.8, tone: "hint" },
+        { x: 14, y: 85, s: "8 强", size: 5.8, tone: "hint" },
+        { x: 50, y: 30, s: "4 强", size: 5.8, tone: "accentInk" },
+        { x: 50, y: 74, s: "4 强", size: 5.8, tone: "accentInk" },
+        { x: 86, y: 52, s: "决赛", size: 5.8, tone: "red" }
+      ],
+      caption: "淘汰赛没有积分,只有生死:90 分钟平了打加时,还平就点球。赢了继续,输了回家,所以球队会为一场球准备三套方案。"
+    },
+    "t-et": {
+      alt: "加时赛时间轴示意",
+      plain: true,
+      rects: [
+        { x1: 10, y1: 30, x2: 49, y2: 46, fill: "accent", op: 0.14, tone: "accent" },
+        { x1: 51, y1: 30, x2: 90, y2: 46, fill: "accent", op: 0.14, tone: "accent" }
+      ],
+      lines: [
+        { x1: 10, y1: 52, x2: 90, y2: 52, tone: "line", w: 1.6 },
+        { x1: 10, y1: 47, x2: 10, y2: 57, tone: "line", w: 1.6 },
+        { x1: 50, y1: 47, x2: 50, y2: 57, tone: "line", w: 1.6 },
+        { x1: 90, y1: 47, x2: 90, y2: 57, tone: "line", w: 1.6 }
+      ],
+      texts: [
+        { x: 29.5, y: 38, s: "加时上半 15'", size: 6, tone: "accentInk" },
+        { x: 70.5, y: 38, s: "加时下半 15'", size: 6, tone: "accentInk" },
+        { x: 10, y: 66, s: "90'", size: 6, tone: "hint" },
+        { x: 50, y: 66, s: "105'", size: 6, tone: "hint" },
+        { x: 90, y: 66, s: "120'", size: 6, tone: "hint" },
+        { x: 10, y: 22, s: "常规时间结束", size: 6, tone: "hint", anchor: "start" },
+        { x: 50, y: 82, s: "两段之间换边,没有金球", size: 6.2 },
+        { x: 50, y: 93, s: "打完还平 → 点球大战", size: 6, tone: "hint" }
+      ],
+      caption: "加时赛固定 30 分钟,分两段各 15 分钟,中间换边。没有「金球」——不管进几个,都要把 30 分钟走完。"
+    },
+    "t-xg": {
+      alt: "预期进球示意",
+      plain: true,
+      rects: [{ x1: 34, y1: 12, x2: 66, y2: 24, tone: "line", w: 1.6, rx: 0 }],
+      links: [
+        { x1: 50, y1: 42, x2: 50, y2: 26 }, { x1: 36, y1: 58, x2: 44, y2: 26 },
+        { x1: 66, y1: 54, x2: 58, y2: 26 }, { x1: 26, y1: 74, x2: 40, y2: 26 }
+      ],
+      dots: [
+        { x: 50, y: 42, c: "red", r: 3.4 }, { x: 36, y: 58, c: "red", r: 3.4 },
+        { x: 66, y: 54, c: "red", r: 3.4 }, { x: 26, y: 74, c: "red", r: 3.4 }
+      ],
+      texts: [
+        { x: 50, y: 6, s: "同一位置射一千次,大概进几个", size: 5.8, tone: "hint" },
+        { x: 42, y: 42, s: "0.32", size: 6, anchor: "end" },
+        { x: 28, y: 58, s: "0.17", size: 6, anchor: "end" },
+        { x: 74, y: 54, s: "0.08", size: 6, anchor: "start" },
+        { x: 18, y: 74, s: "0.03", size: 6, anchor: "end" },
+        { x: 50, y: 91, s: "越近、越正面、越无人干扰,值越高", size: 5.8, tone: "hint" }
+      ],
+      caption: "xG 是把射门位置、角度、方式折成一个概率。单次射门的 xG 是 0.32,不代表这脚一定进,只代表这种球平均十次进三个多。"
+    },
+    "t-possessionpct": {
+      alt: "控球率示意",
+      plain: true,
+      rects: [
+        { x1: 10, y1: 42, x2: 56, y2: 58, fill: "blue", op: 0.8, stroke: false, rx: 3 },
+        { x1: 56, y1: 42, x2: 90, y2: 58, fill: "red", op: 0.8, stroke: false, rx: 3 }
+      ],
+      texts: [
+        { x: 33, y: 50, s: "我方 58%", size: 6.4, tone: "#ffffff" },
+        { x: 73, y: 50, s: "对手 42%", size: 6.4, tone: "#ffffff" },
+        { x: 50, y: 28, s: "控球率 = 球在谁脚下的时间占比", size: 6.2 },
+        { x: 50, y: 72, s: "控球多不等于威胁大", size: 6, tone: "hint" },
+        { x: 50, y: 86, s: "要看控球在哪个区域、往前推了多少", size: 5.8, tone: "hint" }
+      ],
+      caption: "控球率只统计时间,不统计位置。后场倒脚也能刷到六成,所以它必须和推进区域、射门数一起看。"
+    },
+    "t-warmup": {
+      alt: "热身心率曲线示意",
+      plain: true,
+      curves: [{ x1: 10, y1: 82, cx: 44, cy: 78, x2: 88, y2: 28, tone: "red", w: 2 }],
+      lines: [{ x1: 12, y1: 44, x2: 88, y2: 44, tone: "accent", dash: true }],
+      dots: [{ x: 10, y: 82, c: "red", r: 3.4 }, { x: 88, y: 28, c: "red", r: 3.4 }],
+      texts: [
+        { x: 14, y: 36, s: "心率 80% 上限", size: 5.8, tone: "accentInk", anchor: "start" },
+        { x: 10, y: 92, s: "静息", size: 6, tone: "hint" },
+        { x: 88, y: 18, s: "开球", size: 6, tone: "hint" },
+        { x: 62, y: 66, s: "由慢到快 · 15~20 分钟", size: 6, tone: "hint" }
+      ],
+      caption: "热身的目的只有一个:把心率和体温抬到比赛水平。慢跑、动态拉伸、几脚加速,顺序不能倒——静态拉伸放在热身前反而降爆发力。"
+    },
+    "t-periodization": {
+      alt: "周期化负荷曲线示意",
+      plain: true,
+      rects: [
+        { x1: 10, y1: 62, x2: 14, y2: 84, fill: "accent", op: 0.55, stroke: false, rx: 1 },
+        { x1: 15.6, y1: 52, x2: 19.6, y2: 84, fill: "accent", op: 0.55, stroke: false, rx: 1 },
+        { x1: 21.2, y1: 40, x2: 25.2, y2: 84, fill: "accent", op: 0.55, stroke: false, rx: 1 },
+        { x1: 26.8, y1: 32, x2: 30.8, y2: 84, fill: "accent", op: 0.55, stroke: false, rx: 1 },
+        { x1: 32.4, y1: 54, x2: 36.4, y2: 84, fill: "accent", op: 0.3, stroke: false, rx: 1 },
+        { x1: 38, y1: 46, x2: 42, y2: 84, fill: "accent", op: 0.55, stroke: false, rx: 1 },
+        { x1: 43.6, y1: 36, x2: 47.6, y2: 84, fill: "accent", op: 0.55, stroke: false, rx: 1 },
+        { x1: 49.2, y1: 26, x2: 53.2, y2: 84, fill: "accent", op: 0.55, stroke: false, rx: 1 },
+        { x1: 54.8, y1: 50, x2: 58.8, y2: 84, fill: "accent", op: 0.3, stroke: false, rx: 1 },
+        { x1: 60.4, y1: 42, x2: 64.4, y2: 84, fill: "accent", op: 0.55, stroke: false, rx: 1 },
+        { x1: 66, y1: 30, x2: 70, y2: 84, fill: "accent", op: 0.55, stroke: false, rx: 1 },
+        { x1: 71.6, y1: 20, x2: 75.6, y2: 84, fill: "accent", op: 0.55, stroke: false, rx: 1 },
+        { x1: 77.2, y1: 46, x2: 81.2, y2: 84, fill: "accent", op: 0.3, stroke: false, rx: 1 },
+        { x1: 82.8, y1: 38, x2: 86.8, y2: 84, fill: "accent", op: 0.55, stroke: false, rx: 1 }
+      ],
+      lines: [{ x1: 8, y1: 84, x2: 92, y2: 84, tone: "line", w: 1.6 }],
+      texts: [
+        { x: 22, y: 94, s: "准备期", size: 5.8, tone: "hint" },
+        { x: 70, y: 94, s: "比赛期", size: 5.8, tone: "hint" },
+        { x: 50, y: 10, s: "练三周 · 减一周,峰值压在关键战", size: 6.2 }
+      ],
+      caption: "周期化就是把负荷排成波浪:三周往上加,第四周减下来让身体吸收。一直顶在最高点,只会练到崩。"
+    },
+    "t-core": {
+      alt: "核心稳定性示意",
+      plain: true,
+      rects: [{ x1: 42, y1: 26, x2: 58, y2: 66, fill: "accent", op: 0.14, tone: "accent", rx: 5 }],
+      arrows: [
+        { x1: 18, y1: 46, x2: 40, y2: 46, color: "var(--ink-hint)" },
+        { x1: 82, y1: 46, x2: 60, y2: 46, color: "var(--ink-hint)" }
+      ],
+      curves: [{ x1: 58, y1: 30, cx: 76, cy: 42, x2: 72, y2: 62, tone: "no", dash: true }],
+      marks: [{ x: 74, y: 58, tone: "no", size: 4 }],
+      texts: [
+        { x: 50, y: 46, s: "躯干", size: 6.4, tone: "accentInk" },
+        { x: 18, y: 36, s: "对抗", size: 5.8, tone: "hint" },
+        { x: 82, y: 36, s: "对抗", size: 5.8, tone: "hint" },
+        { x: 78, y: 72, s: "塌腰", size: 5.8, tone: "no" },
+        { x: 50, y: 88, s: "核心 = 抗旋转 · 抗侧屈 · 抗后仰", size: 6, tone: "hint" }
+      ],
+      caption: "核心不是腹肌好看,是对方从侧面撞过来时躯干不散架。所以核心训练多数是抗旋转、抗侧屈的动作,不是卷腹。"
+    },
+    "t-recovery": {
+      alt: "恢复窗口示意",
+      plain: true,
+      rects: [{ x1: 30, y1: 22, x2: 56, y2: 88, fill: "accent", op: 0.1, stroke: false }],
+      curves: [{ x1: 10, y1: 32, cx: 34, cy: 98, x2: 86, y2: 34, tone: "red", w: 2 }],
+      lines: [{ x1: 10, y1: 52, x2: 90, y2: 52, tone: "line", dash: true }],
+      texts: [
+        { x: 14, y: 24, s: "负荷高峰", size: 5.8, tone: "hint", anchor: "start" },
+        { x: 43, y: 30, s: "48h 窗口", size: 5.8, tone: "accentInk" },
+        { x: 86, y: 24, s: "回到基线以上", size: 5.8, tone: "hint", anchor: "end" },
+        { x: 12, y: 46, s: "基线", size: 5.4, tone: "hint", anchor: "start" },
+        { x: 50, y: 96, s: "睡够 · 吃够蛋白 · 别连着上强度", size: 5.8, tone: "hint" }
+      ],
+      caption: "训练把身体压下去,恢复把它抬得更高一点,这一步才叫变强。48 小时内睡不够、蛋白不够,再练就是往下压。"
+    },
+    "t-injurytime": {
+      alt: "补时构成示意",
+      plain: true,
+      rects: [
+        { x1: 26, y1: 14, x2: 38, y2: 24, fill: "accent", op: 0.5, stroke: false, rx: 2 },
+        { x1: 26, y1: 28, x2: 54, y2: 38, fill: "accent", op: 0.5, stroke: false, rx: 2 },
+        { x1: 26, y1: 42, x2: 48, y2: 52, fill: "accent", op: 0.5, stroke: false, rx: 2 }
+      ],
+      lines: [{ x1: 8, y1: 70, x2: 92, y2: 70, tone: "line", w: 1.6 }],
+      texts: [
+        { x: 8, y: 19, s: "换人", size: 5.8, tone: "hint", anchor: "start" },
+        { x: 8, y: 33, s: "伤停", size: 5.8, tone: "hint", anchor: "start" },
+        { x: 8, y: 47, s: "VAR", size: 5.8, tone: "hint", anchor: "start" },
+        { x: 40, y: 19, s: "+0:40", size: 5.6, tone: "hint", anchor: "start" },
+        { x: 56, y: 33, s: "+1:50", size: 5.6, tone: "hint", anchor: "start" },
+        { x: 50, y: 47, s: "+1:20", size: 5.6, tone: "hint", anchor: "start" },
+        { x: 50, y: 60, s: "逐项累加 → 第四官员举牌", size: 5.8, tone: "hint" },
+        { x: 50, y: 80, s: "补时 5 分钟", size: 7.4, tone: "ink" },
+        { x: 50, y: 92, s: "补多补少由主裁定,不是固定值", size: 5.6, tone: "hint" }
+      ],
+      caption: "补时是把中断的时间还回来:换人、伤停、庆祝、VAR、点球准备各算各的,加起来才是那块牌上的数字。"
+    },
+    "t-distance": {
+      alt: "各位置跑动距离对比",
+      plain: true,
+      rects: [
+        { x1: 24, y1: 18, x2: 82, y2: 26, fill: "blue", op: 0.7, stroke: false, rx: 2 },
+        { x1: 24, y1: 38, x2: 79, y2: 46, fill: "blue", op: 0.7, stroke: false, rx: 2 },
+        { x1: 24, y1: 58, x2: 71, y2: 66, fill: "blue", op: 0.7, stroke: false, rx: 2 },
+        { x1: 24, y1: 78, x2: 48, y2: 86, fill: "blue", op: 0.7, stroke: false, rx: 2 }
+      ],
+      texts: [
+        { x: 8, y: 22, s: "中前卫", size: 5.8, tone: "ink", anchor: "start" },
+        { x: 8, y: 42, s: "边后卫", size: 5.8, tone: "ink", anchor: "start" },
+        { x: 8, y: 62, s: "中后卫", size: 5.8, tone: "ink", anchor: "start" },
+        { x: 8, y: 82, s: "门将", size: 5.8, tone: "ink", anchor: "start" },
+        { x: 84, y: 22, s: "11.8", size: 5.6, tone: "hint", anchor: "start" },
+        { x: 81, y: 42, s: "11.2", size: 5.6, tone: "hint", anchor: "start" },
+        { x: 73, y: 62, s: "9.6", size: 5.6, tone: "hint", anchor: "start" },
+        { x: 50, y: 82, s: "4.9 km", size: 5.6, tone: "hint", anchor: "start" },
+        { x: 50, y: 10, s: "场均跑动(公里)", size: 5.8, tone: "hint" },
+        { x: 50, y: 96, s: "跑得多不等于跑得对", size: 5.8, tone: "hint" }
+      ],
+      caption: "跑动距离只说明量,不说明质。同样是 11 公里,有人是在追球,有人是在补位——要看高强度跑和冲刺次数。"
+    },
+    "t-xa": {
+      alt: "预期助攻示意",
+      plain: true,
+      rects: [{ x1: 36, y1: 12, x2: 64, y2: 22, tone: "line", w: 1.6, rx: 0 }],
+      dots: [
+        { x: 16, y: 74, c: "red", l: "传" },
+        { x: 52, y: 46, c: "red", l: "接" },
+        { x: 80, y: 68, c: "red" }
+      ],
+      arrows: [
+        { x1: 20, y1: 70, x2: 48, y2: 48, color: "var(--away)", dash: true },
+        { x1: 55, y1: 43, x2: 58, y2: 24, color: "var(--away)" },
+        { x1: 20, y1: 74, x2: 76, y2: 68, color: "var(--away)", dash: true }
+      ],
+      texts: [
+        { x: 50, y: 6, s: "这一脚传出去,队友射门的 xG 就是它的 xA", size: 5.6, tone: "hint" },
+        { x: 36, y: 34, s: "xA 0.24", size: 6, tone: "ink" },
+        { x: 84, y: 78, s: "xA 0.02", size: 5.6, tone: "hint", anchor: "end" },
+        { x: 50, y: 93, s: "看的是传球质量,不是有没有助攻", size: 5.8, tone: "hint" }
+      ],
+      caption: "xA 是「这脚传球让队友获得了多好的射门机会」。队友射飞了,xA 照样记在这脚传球上——它衡量的是创造,不是结果。"
+    },
+    "t-derby": {
+      alt: "德比示意",
+      plain: true,
+      rings: [{ x: 50, y: 50, r: 56, tone: "line", dash: true }],
+      dots: [{ x: 41, y: 44, c: "blue", l: "A" }, { x: 59, y: 56, c: "red", l: "B" }],
+      links: [{ x1: 41, y1: 44, x2: 59, y2: 56, color: "var(--away)" }],
+      texts: [
+        { x: 50, y: 16, s: "同一座城", size: 6, tone: "hint" },
+        { x: 50, y: 80, s: "两队的球迷住在同一片街区", size: 6, tone: "hint" },
+        { x: 50, y: 92, s: "所以这场球不为积分,为面子", size: 6.2, tone: "ink" }
+      ],
+      caption: "德比的强度来自地理,不是实力。同一个城市、同一批球迷、同一份工作,输了要一起上班——这才是它比对阵表更重的原因。"
+    },
+    "t-tifo": {
+      alt: "TIFO 拼图示意",
+      plain: true,
+      rects: [
+        { x1: 12, y1: 22, x2: 88, y2: 68, tone: "line" },
+        { x1: 14, y1: 24, x2: 25, y2: 37, fill: "red", op: 0.7, stroke: false, rx: 1 },
+        { x1: 26, y1: 24, x2: 37, y2: 37, fill: "red", op: 0.7, stroke: false, rx: 1 },
+        { x1: 38, y1: 24, x2: 49, y2: 37, fill: "accent", op: 0.7, stroke: false, rx: 1 },
+        { x1: 50, y1: 24, x2: 61, y2: 37, fill: "accent", op: 0.7, stroke: false, rx: 1 },
+        { x1: 62, y1: 24, x2: 73, y2: 37, fill: "accent", op: 0.7, stroke: false, rx: 1 },
+        { x1: 74, y1: 24, x2: 85, y2: 37, fill: "red", op: 0.7, stroke: false, rx: 1 },
+        { x1: 14, y1: 39, x2: 25, y2: 52, fill: "accent", op: 0.7, stroke: false, rx: 1 },
+        { x1: 26, y1: 39, x2: 37, y2: 52, fill: "accent", op: 0.7, stroke: false, rx: 1 },
+        { x1: 38, y1: 39, x2: 49, y2: 52, fill: "red", op: 0.7, stroke: false, rx: 1 },
+        { x1: 50, y1: 39, x2: 61, y2: 52, fill: "red", op: 0.7, stroke: false, rx: 1 },
+        { x1: 62, y1: 39, x2: 73, y2: 52, fill: "accent", op: 0.7, stroke: false, rx: 1 },
+        { x1: 74, y1: 39, x2: 85, y2: 52, fill: "accent", op: 0.7, stroke: false, rx: 1 },
+        { x1: 14, y1: 54, x2: 25, y2: 66, fill: "red", op: 0.7, stroke: false, rx: 1 },
+        { x1: 26, y1: 54, x2: 37, y2: 66, fill: "accent", op: 0.7, stroke: false, rx: 1 },
+        { x1: 38, y1: 54, x2: 49, y2: 66, fill: "accent", op: 0.7, stroke: false, rx: 1 },
+        { x1: 50, y1: 54, x2: 61, y2: 66, fill: "accent", op: 0.7, stroke: false, rx: 1 },
+        { x1: 62, y1: 54, x2: 73, y2: 66, fill: "accent", op: 0.7, stroke: false, rx: 1 },
+        { x1: 74, y1: 54, x2: 85, y2: 66, fill: "red", op: 0.7, stroke: false, rx: 1 }
+      ],
+      texts: [
+        { x: 50, y: 14, s: "一整片看台举起同一张图", size: 6 },
+        { x: 50, y: 76, s: "每人一块颜色卡,举不举由自己", size: 5.8, tone: "hint" },
+        { x: 50, y: 88, s: "所以它只能在赛前几秒成立", size: 5.8, tone: "hint" }
+      ],
+      caption: "TIFO 不是俱乐部的广告,是看台自己组织的:几千人各拿一块色卡,开球前同时举起,几秒就散。散了就再也拍不到第二张。"
+    },
+    "t-away": {
+      alt: "客场球迷示意",
+      plain: true,
+      rects: [
+        { x1: 8, y1: 40, x2: 30, y2: 66, fill: "blue", op: 0.1, tone: "blue" },
+        { x1: 70, y1: 40, x2: 92, y2: 66, fill: "red", op: 0.1, tone: "red" },
+        { x1: 70, y1: 58, x2: 80, y2: 66, fill: "red", op: 0.45, stroke: false }
+      ],
+      arrows: [{ x1: 33, y1: 53, x2: 67, y2: 53, color: "var(--ink-hint)", dash: true }],
+      dots: [
+        { x: 76, y: 62, c: "red", r: 2 }, { x: 78.5, y: 62, c: "red", r: 2 }, { x: 74, y: 62, c: "red", r: 2 }
+      ],
+      texts: [
+        { x: 19, y: 53, s: "主场", size: 6.2, tone: "blue" },
+        { x: 81, y: 50, s: "客场", size: 6.2, tone: "red" },
+        { x: 50, y: 44, s: "大巴 / 飞机", size: 5.6, tone: "hint" },
+        { x: 50, y: 78, s: "客队票只占一小块,通常在角落", size: 6 },
+        { x: 50, y: 90, s: "3000 人要喊过 6 万人", size: 6, tone: "ink" }
+      ],
+      caption: "客场文化就是这一小块:几百到几千张票、位置在角旗附近、要坐几小时车。他们喊不过主场,但要让人听见。"
+    },
+    "t-homeaway": {
+      alt: "主客场制示意",
+      plain: true,
+      rects: [
+        { x1: 8, y1: 28, x2: 34, y2: 48, tone: "blue" },
+        { x1: 66, y1: 28, x2: 92, y2: 48, tone: "red" }
+      ],
+      arrows: [
+        { x1: 37, y1: 20, x2: 63, y2: 20, color: "var(--ink-hint)" },
+        { x1: 63, y1: 56, x2: 37, y2: 56, color: "var(--ink-hint)" }
+      ],
+      texts: [
+        { x: 21, y: 38, s: "A 队", size: 6.4, tone: "ink" },
+        { x: 79, y: 38, s: "B 队", size: 6.4, tone: "ink" },
+        { x: 50, y: 12, s: "B 主场", size: 5.8, tone: "hint" },
+        { x: 50, y: 64, s: "A 主场", size: 5.8, tone: "hint" },
+        { x: 50, y: 78, s: "两回合各在自己主场打一次", size: 6 },
+        { x: 50, y: 90, s: "联赛里同样如此,只是分别算积分", size: 5.8, tone: "hint" }
+      ],
+      caption: "主客场制是把「场地优势」摊平:你在我家打一场,我再去你家打一场。杯赛两回合相加,联赛则各算各的三分。"
+    },
+    "t-aggregate": {
+      alt: "两回合总比分示意",
+      plain: true,
+      rects: [
+        { x1: 40, y1: 14, x2: 72, y2: 30, tone: "line" },
+        { x1: 40, y1: 40, x2: 72, y2: 56, tone: "line" }
+      ],
+      texts: [
+        { x: 10, y: 22, s: "首回合", size: 6, tone: "hint", anchor: "start" },
+        { x: 10, y: 48, s: "次回合", size: 6, tone: "hint", anchor: "start" },
+        { x: 56, y: 22, s: "1 - 0", size: 7, tone: "ink" },
+        { x: 56, y: 48, s: "0 - 2", size: 7, tone: "ink" },
+        { x: 90, y: 22, s: "客", size: 5.6, tone: "hint" },
+        { x: 90, y: 48, s: "主", size: 5.6, tone: "hint" },
+        { x: 50, y: 66, s: "两回合相加 → 1 - 2", size: 7.4, tone: "ink" },
+        { x: 50, y: 82, s: "总比分平了进加时,不再比客场进球", size: 5.8, tone: "hint" },
+        { x: 50, y: 93, s: "加时也平 → 点球", size: 5.8, tone: "hint" }
+      ],
+      caption: "总比分是两场球加起来算,不是一比一各算一分。所以首回合 1-0 领先的队,次回合输 0-2 一样出局。"
+    },
+    "t-goaldiff": {
+      alt: "净胜球示意",
+      plain: true,
+      rects: [
+        { x1: 6, y1: 18, x2: 94, y2: 32, fill: "ok", op: 0.1, stroke: false },
+        { x1: 6, y1: 32, x2: 94, y2: 46, fill: "ok", op: 0.1, stroke: false }
+      ],
+      lines: [
+        { x1: 6, y1: 18, x2: 94, y2: 18, tone: "line" },
+        { x1: 6, y1: 32, x2: 94, y2: 32, tone: "line" },
+        { x1: 6, y1: 46, x2: 94, y2: 46, tone: "line" },
+        { x1: 6, y1: 60, x2: 94, y2: 60, tone: "line" }
+      ],
+      texts: [
+        { x: 10, y: 12, s: "球队", size: 5.6, tone: "hint", anchor: "start" },
+        { x: 50, y: 12, s: "进 : 失", size: 5.6, tone: "hint" },
+        { x: 88, y: 12, s: "净胜", size: 5.6, tone: "hint", anchor: "end" },
+        { x: 10, y: 25, s: "A 队", size: 6.2, tone: "ink", anchor: "start" }, { x: 50, y: 25, s: "8 : 3", size: 6.2 }, { x: 88, y: 25, s: "+5", size: 6.2, tone: "ok", anchor: "end" },
+        { x: 10, y: 39, s: "B 队", size: 6.2, tone: "ink", anchor: "start" }, { x: 50, y: 39, s: "5 : 3", size: 6.2 }, { x: 88, y: 39, s: "+2", size: 6.2, tone: "ok", anchor: "end" },
+        { x: 10, y: 53, s: "C 队", size: 6.2, tone: "ink", anchor: "start" }, { x: 50, y: 53, s: "4 : 5", size: 6.2 }, { x: 88, y: 53, s: "-1", size: 6.2, tone: "no", anchor: "end" },
+        { x: 50, y: 72, s: "三队同积 6 分 → 比净胜球", size: 6, tone: "hint" },
+        { x: 50, y: 86, s: "净胜球相同,再比进球数", size: 5.8, tone: "hint" }
+      ],
+      caption: "净胜球 = 进球减失球。它比的是「赢多少」,所以 5-0 和 1-0 在积分相同的时候完全是两回事。"
+    },
+    "t-awaygoals": {
+      alt: "客场进球规则的历史",
+      plain: true,
+      rects: [
+        { x1: 10, y1: 18, x2: 46, y2: 34, tone: "line" },
+        { x1: 54, y1: 18, x2: 90, y2: 34, tone: "line" }
+      ],
+      texts: [
+        { x: 28, y: 12, s: "首回合(客)", size: 5.6, tone: "hint" },
+        { x: 72, y: 12, s: "次回合(主)", size: 5.6, tone: "hint" },
+        { x: 28, y: 26, s: "1 - 1", size: 6.8, tone: "ink" },
+        { x: 72, y: 26, s: "0 - 0", size: 6.8, tone: "ink" },
+        { x: 50, y: 46, s: "总分 1-1 → 客场进球多的一方晋级", size: 6, tone: "ink" },
+        { x: 22, y: 68, s: "2021/22 起取消", size: 6.4, tone: "no", anchor: "start" },
+        { x: 50, y: 82, s: "总分平了直接进加时,不再数客场进球", size: 5.8, tone: "hint" }
+      ],
+      marks: [{ x: 12, y: 68, tone: "no", size: 4 }],
+      caption: "客场进球规则曾经让「客场 1-1」比「主场 0-0」值钱。2021 年起欧战取消:两回合打平就加时,加时再平点球。"
+    },
+    "t-refsignal": {
+      alt: "裁判手势示意",
+      plain: true,
+      dots: [
+        { x: 18, y: 26, c: "hint", r: 5 }, { x: 50, y: 26, c: "hint", r: 5 }, { x: 82, y: 26, c: "hint", r: 5 }
+      ],
+      lines: [
+        { x1: 18, y1: 31, x2: 18, y2: 10, tone: "ink", w: 2.4 },
+        { x1: 18, y1: 34, x2: 18, y2: 44, tone: "ink", w: 2.8 },
+        { x1: 50, y1: 31, x2: 62, y2: 20, tone: "ink", w: 2.4 },
+        { x1: 50, y1: 34, x2: 50, y2: 44, tone: "ink", w: 2.8 },
+        { x1: 82, y1: 31, x2: 70, y2: 18, tone: "ink", w: 2.2 },
+        { x1: 82, y1: 31, x2: 94, y2: 18, tone: "ink", w: 2.2 },
+        { x1: 82, y1: 34, x2: 82, y2: 44, tone: "ink", w: 2.8 }
+      ],
+      texts: [
+        { x: 18, y: 54, s: "间接任意球", size: 5.6, tone: "ink" },
+        { x: 50, y: 54, s: "直接任意球", size: 5.6, tone: "ink" },
+        { x: 82, y: 54, s: "继续比赛", size: 5.6, tone: "ink" },
+        { x: 18, y: 64, s: "手臂竖直向上", size: 5.2, tone: "hint" },
+        { x: 50, y: 64, s: "手臂斜向上前", size: 5.2, tone: "hint" },
+        { x: 82, y: 64, s: "双手向前推", size: 5.2, tone: "hint" },
+        { x: 50, y: 82, s: "手势是给记录台和边裁看的", size: 5.8, tone: "hint" },
+        { x: 50, y: 92, s: "不是用来向球员解释判罚的", size: 5.8, tone: "hint" }
+      ],
+      caption: "手势第一服务对象是记录台和助理裁判,不是场上的球员。看懂它,你就能在球出界前知道下一步是任意球还是继续。"
+    },
+    "t-conversion": {
+      alt: "射门转化率示意",
+      plain: true,
+      dots: [
+        { x: 16, y: 26, c: "red", r: 3.2 }, { x: 26, y: 26, c: "red", r: 3.2 }, { x: 36, y: 26, c: "red", r: 3.2 },
+        { x: 46, y: 26, c: "red", r: 3.2 }, { x: 56, y: 26, c: "red", r: 3.2 }, { x: 66, y: 26, c: "red", r: 3.2 },
+        { x: 76, y: 26, c: "red", r: 3.2 },
+        { x: 16, y: 42, c: "red", r: 3.2 }, { x: 26, y: 42, c: "red", r: 3.2 }, { x: 36, y: 42, c: "red", r: 3.2 },
+        { x: 46, y: 42, c: "red", r: 3.2 }, { x: 56, y: 42, c: "red", r: 3.2 }, { x: 66, y: 42, c: "red", r: 3.2 },
+        { x: 76, y: 42, c: "red", r: 3.2 }
+      ],
+      marks: [{ x: 16, y: 26, kind: "ok", size: 4 }, { x: 46, y: 42, kind: "ok", size: 4 }],
+      texts: [
+        { x: 50, y: 10, s: "转化率 = 进球 ÷ 射门", size: 6 },
+        { x: 50, y: 60, s: "14 脚射门 · 2 个进球 = 14%", size: 6.4, tone: "ink" },
+        { x: 50, y: 76, s: "样本小的时候,一场 3 球说明不了什么", size: 5.8, tone: "hint" },
+        { x: 50, y: 88, s: "要连着十几场看才有意义", size: 5.8, tone: "hint" }
+      ],
+      caption: "转化率是进球除以射门。它波动极大:同一个前锋可能这周 5 脚进 3 个、下周 5 脚进 0 个,所以短样本的转化率别当结论。"
     }
   };
 
@@ -3170,6 +3969,7 @@
       "</div>" +
       '<section class="changelog"><div class="changelog-head"><h2>更新日志</h2><span>按时间倒序</span></div><ul class="log">' +
       "<li>2026-11-30 · 术语图解补到 46 条(覆盖 55%):技术动作这一步终于有图了——传球线路、第一脚触球、变向、射门角度、争顶起跳点、铲球接触点、护球身位、凌空击球点;11 个位置角色各配一张活动区域图(门将出击范围、后腰屏障区、前腰的两线之间、伪九号回撤、清道夫补位等);再加控球循环、第二落点、直接打法三张战术图。</li>" +
+      "<li>2026-11-30 · 术语图解补齐到 83 条,覆盖 100%:给示意图引擎加了一套不画球场的几何原语,于是积分表、淘汰赛对阵、加时与补时时间轴、点球大战成绩单、控球率条、跑动距离对比、热身心率曲线、周期化负荷、xG 射门分布、裁判手势这些没有球场空间关系的词也有了图。剩下的 37 条里,判罚类(手球、犯规、任意球、点球、有利原则、助理裁判)、技术类(倒钩、拦截、对抗、传球成功率、敏捷绕锥)仍走球场图。</li>" +
       "<li>2026-11-30 · 规则卡加「近年修订」:10 条规则补上真正改过的条款与年份(手球 2019/20 与 2021/22、门将持球 8 秒、五个换人名额转正、补时逐项计时、点球门将单脚、球门球出禁区不再要求离开等),详情页里按时间轴排,翻旧印象时能直接对上。顺手修了两处与现行规则不一致的旧说法(换人离场点、球门球何时进入比赛)。</li>" +
       "<li>2026-11-30 · 错题按节奏回来:错 1 次隔 1 天、2 次隔 3 天、3 次以上隔 7 天,到点的题进「该复习 N」入口,首页的入口按钮也会换成这个数字。答对一次即从错题本移出,不再出现在待复习里。</li>" +
       "<li>2026-11-30 · 裁判向题目从 6 道补到 28 道:专门考边界情形——防守方主动触球后的越位、拉拽与抢球两种破坏单刀的区别、点球二次触球、球门球新规、双方人数不等的点球大战、球触裁判后进球。测验中心相应加了「只做裁判」一档。</li>" +

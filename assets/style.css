@@ -818,6 +818,9 @@ main,
 
 .figure { display: block; width: 100%; height: auto; }
 
+/* 无球场模式:给几何图一层浅底,免得线和文字飘在白纸上 */
+.figure.is-plain { background: var(--surface-2); border-radius: 6px; }
+
 /* 阵型攻防演示:同一块球场上跑动画,按钮与状态在球场下方 */
 .demo-bar {
   display: flex;
